@@ -177,17 +177,14 @@ Eingesetzt ist die Mischung (`public/modell.js`). Die Verbesserung ist klein. Ei
 
 **Grenze:** Flächenanteile sind keine Wahrscheinlichkeiten für die Tiefe. Eine kleine tiefe Stelle kann klinisch entscheidend sein, auch wenn ihr Anteil klein ist. Deshalb stehen die Pflichtsätze immer dabei.
 
-## 3f. Verbrannte Körperoberfläche (VKOF) – Schätzung (Entwurf)
+## 3f. Verbrannte Körperoberfläche (VKOF) – nur aus dem Foto (Entwurf)
 > Grundlage: `LITERATUR.md`, Abschnitt 5. Im Code: `VORGABEN.vkof` in `public/index.html`.
 
-1. In Screen 2 wird je gewählter Region geschätzt, wie viel Prozent **dieser Region** zweit- oder drittgradig verbrannt ist.
-2. Die App rechnet: VKOF = Summe über alle Regionen (Anteil der Region an der Körperoberfläche × geschätzter Prozentsatz). Die Anteile stammen aus der Tabelle nach Lund und Browder, passend zum Alter aus Screen 1. Ohne Altersangabe gelten die Werte für Erwachsene.
-3. Alternativ: Handflächenregel, Anzahl Handflächen des Patienten (inkl. Finger) × 1 %.
-4. Ergebnis in Screen 2 und im Bericht als „etwa … %“, beide Methoden getrennt.
-5. Wortgetreu immer dabei: „Grad 1 (nur Rötung) zählt nicht zur VKOF.“ und „Schätzung, keine Messung: Die Ausdehnung wird in den ersten Tagen häufig überschätzt.“
-6. Die App nennt **keine** Verlegungskriterien und **keine** Flüssigkeitsmengen.
+1. **Keine manuelle Schätzung** (Lund-und-Browder-Prozente je Region, Handflächenregel und Grad-3-Feld wurden am 27.11.2026 auf Anweisung der Teamleitung entfernt). Die VKOF wird ausschließlich aus der Bildauswertung errechnet (Abschnitte 3g und 3i).
+2. Die Tabelle nach Lund und Browder (altersabhängig, Alter aus Screen 1; ohne Alter Erwachsene) liefert nur den Anteil der im Foto gezeigten Regionen an der Körperoberfläche.
+3. Wortgetreu immer dabei: „Grad 1 (nur Rötung) zählt nicht zur VKOF.“ und „Schätzung, keine Messung: Die Ausdehnung wird in den ersten Tagen häufig überschätzt.“
 
-**Offen für das Medizin-Team:** Werte der Tabelle prüfen; Handfläche mit 1 % oder 0,8 %; ob die App die VKOF später aus dem Foto-Mapping vorschlagen soll (dafür bräuchte das Foto einen Maßstab).
+**Offen für das Medizin-Team:** Werte der Tabelle prüfen.
 
 ## 3g. Nur den Körper auswerten und markierte Fläche in Körperoberfläche umrechnen (Entwurf)
 > Im Code: `koerperMaske` und `MAPPING.koerper` in `public/mapping.js`, `fotoVkof` in `public/index.html`, Modell in `public/modell.js`.
@@ -246,10 +243,10 @@ Die automatische Markierung ist ein **Vorschlag**. In Screen 5 prüft und korrig
 ## 3i. Entscheidungsunterstützung im Bericht (Clinical Decision Support, ENTWURF)
 **Auf ausdrückliche Anweisung der Teamleitung (27.11.2026)** zeigt der Bericht jetzt ganz oben Empfehlungen nach den AWMF-Leitlinien. Das ersetzt die frühere Regel „keine Therapieempfehlung“ (Abschnitt 4). Alle Zahlen und Texte stehen in `public/index.html` → `VORGABEN.cdss` mit Quellenkürzeln: [LL-E] = AWMF 044-001 Erwachsene (Version 8.0, Update 2025), [LL-K] = AWMF 006-128 Kinder (Version 3.0, 2024), [SEK] = Sekundärquelle, PLATZHALTER = keine Leitlinienzahl gefunden. **Vom Medizin-Team gegen den Originaltext zu prüfen.** Quellen: `LITERATUR.md` Abschnitt 7.
 
-**VKOF automatisch aus dem Foto (Hauptziel der App, Anweisung 27.11.2026):** Die Auswertung startet sofort nach dem Hochladen; die VKOF erscheint schon in Schritt 3 unter dem Foto. Ein Foto darf mehrere Regionen zeigen (Standard: alle in Schritt 2 gewählten); je Region „eine Seite“ (× ½) oder „rundum / ganz“. Sichtbare Körperoberfläche = Summe der sichtbaren Regionsanteile nach Lund und Browder; VKOF = Anteil Grad 2–3 an der Körperfläche im Foto × sichtbare Körperoberfläche. Korrekturen in Schritt 5 rechnen automatisch neu. Die ärztliche Schätzung in Schritt 2 ist freiwillig und dient als Kontrolle; ab 5 Prozentpunkten Abweichung warnt der Bericht (PLATZHALTER), und erreicht nur die ärztliche Schätzung eine Verlegungsschwelle, erscheint „Prüfen“.
+**VKOF automatisch aus dem Foto (Hauptziel der App, Anweisung 27.11.2026):** Die Auswertung startet sofort nach dem Hochladen; die VKOF erscheint schon in Schritt 3 unter dem Foto. Ein Foto darf mehrere Regionen zeigen (Standard: alle in Schritt 2 gewählten); je Region „eine Seite“ (× ½) oder „rundum / ganz“. Sichtbare Körperoberfläche = Summe der sichtbaren Regionsanteile nach Lund und Browder; VKOF = Anteil Grad 2–3 an der Körperfläche im Foto × sichtbare Körperoberfläche. Korrekturen in Schritt 5 rechnen automatisch neu. **Eine manuelle ärztliche VKOF-Schätzung gibt es nicht mehr** (Anweisung der Teamleitung, 27.11.2026: Die VKOF soll ausschließlich aus der Bildauswertung kommen). Schritt 2 dient nur noch der Wahl der Körperregion(en), die das Foto zeigt.
 
 Reihenfolge im Bericht:
-1. **VKOF groß** (Grad 2–3). Grundlage: automatisch aus dem Foto; ohne verwertbares Foto die ärztliche Schätzung (Lund und Browder, sonst Handflächenregel). Dazu der drittgradige Anteil (Angabe in Schritt 2, sonst aus dem Foto).
+1. **VKOF groß** (Grad 2–3), ausschließlich automatisch aus dem Foto, mit Spanne; dazu der im Foto drittgradig markierte Anteil. Ohne auswertbares Foto steht „?“ mit Grund. Da Grad 3 im Foto oft als Grad 2 markiert wird, gilt für die Verlegung die Gesamt-VKOF ab der Grad-2-Schwelle; der Foto-Grad-3-Anteil wird zusätzlich gegen die Grad-3-Schwelle geprüft. Vollschichtige Anteile (ABSI): Grad 3 im Foto markiert oder klinische Zeichen (nekrotisch, lederartig, Rekapillarisierung fehlend, Sensibilität aufgehoben).
 2. **Verbrennungszentrum:** Kriterien Grad 2 ≥ 15 % / Grad 3 ≥ 10 % VKOF (Kinder unter 16 Jahren: ≥ 10 % / ≥ 5 %); Gesicht/Hals, Hände, Füße, Anogenitalregion, große Gelenke/Achsel; zirkuläre Verbrennung; Strom einschließlich Blitz; Verätzung; Inhalationstrauma (auch Verdacht); Begleitverletzungen oder relevante Vorerkrankungen. Ohne Aufteilung Grad 2/3 gilt die Gesamt-VKOF ab der Grad-2-Schwelle als erfüllt (vorsichtig). Ab 70 % der Schwelle: „Grenzfall, Rücksprache“ (PLATZHALTER). Zeitpunkt: abhängig von Zustand, Strecke und Transportrisiko; primär ins Zentrum oder Erstversorgung im Traumazentrum mit Sekundärverlegung [LL-E].
 3. **Intensivstation:** Inhalationstrauma oder Verdacht, gestörtes ABCD, Strom/Blitz (Monitoring), VKOF ≥ 20 % (Kinder ≥ 10 %), modifizierter ABSI ≥ 6. **Alle Schwellen PLATZHALTER.**
 4. **Volumentherapie:** ab 10 % VKOF (PLATZHALTER; [SEK]: Schock ab etwa 10 % möglich). Erwachsene 1000 ml balancierte, vorgewärmte Vollelektrolytlösung in den ersten 2 h, präklinisch keine Formeln, Noradrenalin bei anhaltender Hypotonie trotz Volumen [LL-E]. Kinder etwa 10 ml/kg KG [SEK]. Parkland nur als Orientierung für die Klinik bei Verzögerung oder Versorgung außerhalb eines Zentrums [LL-E].
@@ -257,7 +254,7 @@ Reihenfolge im Bericht:
 6. **Präklinische Maßnahmen:** Eigenschutz, Hitzequelle stoppen; ABCDE [LL-E Kap. 8]; nur kleine Flächen kurz lauwarm kühlen, ab 10 % VKOF (PLATZHALTER) nicht großflächig kühlen, Wärmeerhalt; sauber abdecken, keine Salben; Analgesie [LL-E Kap. 11.5]; Zugang bei Volumenbedarf; je nach Angabe Sauerstoff/Atemweg (Inhalation), Spülen (Verätzung), EKG (Strom), Durchblutungskontrolle (zirkulär), Wärmeerhalt (Kinder); Dokumentation.
 7. **Modifizierter ABSI:** Original nach Tobiasen 1982 (weiblich 1; Alter 0–20 = 1 … 81–100 = 5; Inhalationstrauma 1; vollschichtig 1; VKOF je angefangene 10 % = 1 Punkt, höchstens 10). Modifikation (ENTWURF): Punkt „vollschichtig“ erst ab 20 % VKOF (Heidelberger Daten). Eine verbindliche Definition des „modifizierten ABSI“ wurde nicht gefunden – das Team muss festlegen, welche Variante gemeint ist. Fehlende Angaben ergeben eine Spanne.
 
-Neue Eingaben: Schritt 1 Gewicht, Mechanismus, Inhalationstrauma, zirkulär, große Gelenke/Achsel, Begleitverletzungen/Vorerkrankungen, gestörtes ABCD; Schritt 2 drittgradiger Anteil in % KOF.
+Neue Eingaben: Schritt 1 Gewicht, Mechanismus, Inhalationstrauma, zirkulär, große Gelenke/Achsel, Begleitverletzungen/Vorerkrankungen, gestörtes ABCD. Schritt 2 nur noch Regionswahl (keine Flächeneingabe).
 
 ## 4. Was die App nie tut
 - ~~Keine Therapieempfehlung~~ → ersetzt durch Abschnitt 3i (Entwurf, auf Anweisung). Keine Medikamentendosierungen außer den Volumenangaben der Leitlinie.

@@ -291,22 +291,9 @@
   <section class="screen" id="screen-2" aria-labelledby="t2">
     <div class="karte">
       <h2 id="t2">2 · Body Mapping</h2>
-      <p class="erklaerung">Betroffene Körperregion(en) antippen. Mehrfachauswahl möglich. Die Region wird vor dem Foto erfasst, damit sie in die Einschätzung einfließen kann.</p>
+      <p class="erklaerung">Körperregion(en) antippen, die das Foto zeigt. Mehrfachauswahl möglich. Daraus und aus der Bildauswertung errechnet die App die verbrannte Körperoberfläche (VKOF) automatisch (Tabelle nach Lund und Browder, altersabhängig).</p>
       <div class="koerper" id="koerper"></div>
       <div class="info" id="regionen-liste" style="margin-top:14px" aria-live="polite"></div>
-      <h3 style="margin-top:18px">Verbrannte Körperoberfläche (VKOF) · ärztliche Kontrollschätzung (freiwillig)</h3>
-      <p class="erklaerung">Die VKOF wird nach dem Foto in Schritt 3 <strong>automatisch errechnet</strong>. Hier kann zusätzlich ärztlich geschätzt werden; der Bericht zeigt dann beide Werte und warnt bei Abweichung. Für jede gewählte Region schätzen, wie viel Prozent <strong>dieser Region</strong> zweit- oder drittgradig verbrannt ist. Alternativ die Handflächenregel nutzen. Die App rechnet nach der altersabhängigen Tabelle nach Lund und Browder (Quellen: LITERATUR.md).</p>
-      <div id="vkof-eingabe"></div>
-      <div class="feld" style="margin-top:10px">
-        <label for="vkof-hand">Alternativ: Fläche in Handflächen des Patienten (inkl. Finger)</label>
-        <input type="number" id="vkof-hand" min="0" max="100" step="0.5" inputmode="decimal" placeholder="z. B. 3">
-      </div>
-      <div class="feld">
-        <label for="vkof-grad3">Davon drittgradig (% der gesamten Körperoberfläche, falls abschätzbar)</label>
-        <input type="number" id="vkof-grad3" min="0" max="100" step="0.5" inputmode="decimal" placeholder="z. B. 2">
-        <div class="klein" style="margin-top:4px">Wichtig für die Verlegungskriterien (Grad 3 hat eine niedrigere Schwelle) und für den ABSI-Score.</div>
-      </div>
-      <div class="info" id="vkof-ergebnis" style="margin-top:10px" aria-live="polite"></div>
     </div>
   </section>
 
@@ -795,7 +782,6 @@ function zeigeRegionen() {
   });
   const t = regionenText();
   $('regionen-liste').innerHTML = t.length ? `<strong>Gewählt:</strong> ${t.map(esc).join(', ')}` : 'Noch keine Region gewählt.';
-  zeigeVkofEingabe();
   aktualisiereNav();
 }
 
@@ -820,44 +806,8 @@ function vkofRegionen(gruppe) {
     bein_re: bein, bein_li: bein, fuss_re: LB.fuss, fuss_li: LB.fuss,
   };
 }
-function vkofBerechnen() {
-  const gruppe = vkofAltersgruppe(zustand.patient.alter), anteile = vkofRegionen(gruppe);
-  let summe = 0, angegeben = 0;
-  for (const id of zustand.regionen) {
-    const p = Number(zustand.vkof.anteil[id]);
-    if (zustand.vkof.anteil[id] === undefined || zustand.vkof.anteil[id] === '' || !Number.isFinite(p)) continue;
-    summe += anteile[id] * Math.max(0, Math.min(100, p)) / 100; angegeben++;
-  }
-  const hand = Number(zustand.vkof.hand);
-  return {
-    gruppe, regionen: angegeben ? Math.round(summe * 10) / 10 : null,
-    hand: zustand.vkof.hand !== '' && Number.isFinite(hand) ? Math.round(hand * VORGABEN.vkof.handflaecheProzent * 10) / 10 : null,
-  };
-}
-function vkofText(v) {
-  const teile = [];
-  if (v.regionen != null) teile.push(`nach Regionen (Lund und Browder, ${v.gruppe.text}): etwa ${v.regionen.toLocaleString('de-DE')} %`);
-  if (v.hand != null) teile.push(`nach Handflächenregel: etwa ${v.hand.toLocaleString('de-DE')} %`);
-  return teile;
-}
-function zeigeVkofEingabe() {
-  const anteile = vkofRegionen(vkofAltersgruppe(zustand.patient.alter));
-  $('vkof-eingabe').innerHTML = [...zustand.regionen].map((id) => `
-    <div class="feld" style="margin-top:8px">
-      <label for="vkof-${id}">${esc(REGIONEN[id])} <span class="klein">(Region = ${anteile[id].toLocaleString('de-DE')} % der Körperoberfläche)</span></label>
-      <input id="vkof-${id}" type="number" min="0" max="100" step="5" inputmode="numeric" data-vkof="${id}" value="${esc(zustand.vkof.anteil[id] ?? '')}" placeholder="% dieser Region mit Grad 2–3">
-    </div>`).join('');
-  zeigeVkofErgebnis();
-}
-function zeigeVkofErgebnis() {
-  const v = vkofBerechnen(), t = vkofText(v);
-  $('vkof-ergebnis').innerHTML = (t.length ? `<strong>Geschätzte VKOF (Grad 2–3):</strong><br>${t.map(esc).join('<br>')}` : 'Noch keine Angabe zur VKOF.')
-    + `<br><span class="klein">${VORGABEN.vkof.hinweise.map(esc).join(' ')}${v.gruppe.fehlt ? ' Ohne Altersangabe gelten die Werte für Erwachsene.' : ''}</span>`;
-}
-$('vkof-eingabe').addEventListener('input', (e) => { const id = e.target.dataset.vkof; if (!id) return; zustand.vkof.anteil[id] = e.target.value; zeigeVkofErgebnis(); });
-$('vkof-hand').addEventListener('input', (e) => { zustand.vkof.hand = e.target.value; zeigeVkofErgebnis(); });
-$('vkof-grad3').addEventListener('input', (e) => { zustand.vkof.grad3 = e.target.value; });
-$('alter').addEventListener('input', () => zeigeVkofEingabe());
+// Altersangabe ändert die Lund-und-Browder-Werte: Foto-VKOF neu anzeigen
+$('alter').addEventListener('input', () => { if (zustand.screen === 3) zeigeFotoVkofAuto(); });
 zeigeRegionen();
 
 /* ================================================================
@@ -873,6 +823,9 @@ $('datei').addEventListener('change', async (e) => {
   const datei = e.target.files && e.target.files[0];
   if (!datei) return;
   $('foto-meldung').classList.add('versteckt');
+  // Altes Ergebnis sofort verwerfen, damit nie ein Befund zum vorigen Foto angezeigt wird
+  zustand.foto = null; zustand.befund = null; zustand.mapping = null; zustand.mappingFehler = ''; zustand.fehler = '';
+  zeigeFotoVkofAuto(); aktualisiereNav();
   try {
     const { dataUrl, canvas, original } = await ladeUndVerkleinere(datei, MAX_KANTE);
     zustand.foto = dataUrl;
@@ -888,6 +841,8 @@ $('datei').addEventListener('change', async (e) => {
     zustand.mappingOriginal = null; zustand.mappingKorrigiert = false; zustand.mappingBestaetigt = false;
     sorgeFuerMapping();
     zeigeFotoVkofAuto();
+    if (zustand.screen === 5) zeigeProfilScreen();
+    aktualisiereNav();
   } catch {
     $('foto-meldung').textContent = 'Das Bild konnte nicht geöffnet werden. Bitte ein anderes Bild wählen.';
     $('foto-meldung').classList.remove('versteckt');
@@ -1590,25 +1545,17 @@ if (DEMO) {
 const zahl = (x) => (x === '' || x == null || !Number.isFinite(Number(x))) ? null : Number(x);
 const pz = (x) => (Math.round(x * 10) / 10).toLocaleString('de-DE') + ' %';
 
-// Welche VKOF gilt? Klinische Schätzung vor Foto-Hochrechnung.
+// VKOF ausschließlich automatisch aus der Bildauswertung (Anweisung der Teamleitung).
 function cdssVkof() {
-  const v = vkofBerechnen();
   const f = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null;
-  const fotoG3 = f ? f.vkof3 : null;
-  // Hauptwert: automatisch aus dem Foto errechnet. Ärztliche Schätzung (Schritt 2) dient als Kontrolle.
-  const klin = v.regionen != null ? { wert: v.regionen, quelle: `ärztliche Schätzung nach Lund und Browder (${v.gruppe.text})` }
-    : v.hand != null ? { wert: v.hand, quelle: 'ärztliche Schätzung nach Handflächenregel' } : null;
-  const foto = f && zustand.mapping.gefunden ? { wert: f.vkof23, spanne: f.spanne23, foto: true,
+  const haupt = f && zustand.mapping.gefunden ? { wert: f.vkof23, spanne: f.spanne23, foto: true,
     quelle: `automatisch aus dem Foto errechnet (${fotoRegionenText(f)}); ${zustand.mappingBestaetigt ? 'Markierung ärztlich bestätigt' : 'Markierung NICHT ärztlich bestätigt'}` } : null;
-  const haupt = foto || klin, vergleich = foto && klin ? klin : null;
-  let g3 = zahl(zustand.vkof.grad3), g3quelle = g3 != null ? 'klinische Angabe' : '';
-  if (g3 == null && haupt && haupt.foto && fotoG3 != null) { g3 = fotoG3; g3quelle = 'aus dem Foto, unsicher – Grad 3 wird oft unterschätzt'; }
-  if (g3 != null && haupt) g3 = Math.min(g3, haupt.wert);
+  const g3 = haupt ? Math.min(f.vkof3, haupt.wert) : null;
   const k = zustand.klinik;
   const klinikTief = k.wundgrund === 'nekrotisch' || k.oberflaeche === 'lederartig' || k.rekapillarisierung === 'fehlend' || k.sensibilitaet === 'aufgehoben';
-  // Vollschichtige Anteile: klinische Angabe > klinische Zeichen > unbekannt (Foto allein zu unsicher)
-  const vollschicht = g3quelle === 'klinische Angabe' ? g3 > 0 : (klinikTief ? true : null);
-  return { haupt, vergleich, g3, g3quelle, vollschicht, klinikTief, fotoG3, foto: f, klinisch: v };
+  // Vollschichtige Anteile: im Foto drittgradig markiert oder klinische Zeichen; sonst unklar
+  const vollschicht = klinikTief || (g3 != null && g3 > 0) ? true : null;
+  return { haupt, g3, vollschicht, klinikTief, foto: f };
 }
 
 function absiBand(p) { return VORGABEN.cdss.absi.ueberleben.find(([bis]) => p <= bis); }
@@ -1652,20 +1599,14 @@ function cdssAuswerten() {
   const t2 = Z.grad2[gruppe], t3 = Z.grad3[gruppe], ja = [], pruefen = [];
   const wer = kind ? ' (Kinder)' : '';
   if (vk != null) {
-    if (d.g3 != null && d.g3quelle === 'klinische Angabe') {
-      const g2 = Math.max(0, vk - d.g3);
-      if (d.g3 >= t3) ja.push(`Grad 3 auf ${pz(d.g3)} der Körperoberfläche (Schwelle${wer} ≥ ${t3} %)`);
-      if (g2 >= t2) ja.push(`Grad 2 auf ${pz(g2)} der Körperoberfläche (Schwelle${wer} ≥ ${t2} %)`);
-      if (d.g3 < t3 && g2 < t2 && (d.g3 >= t3 * Z.grenzbereich || g2 >= t2 * Z.grenzbereich))
-        pruefen.push(`Fläche knapp unter der Schwelle (Grad 2: ${pz(g2)}, Grad 3: ${pz(d.g3)}); Schätzungen schwanken – Fläche nachmessen`);
-    } else {
-      if (d.g3 != null && d.g3 >= t3) ja.push(`Im Foto drittgradig markiert: etwa ${pz(d.g3)} der Körperoberfläche (Schwelle${wer} ≥ ${t3} %)`);
-      if (vk >= t2) ja.push(`VKOF Grad 2–3 etwa ${pz(vk)}: erreicht die Schwelle${wer} (Grad 2 ≥ ${t2} %, Grad 3 ≥ ${t3} %); Aufteilung Grad 2/3 nicht angegeben`);
-      else if (vk >= t3 && d.vollschicht) pruefen.push(`VKOF etwa ${pz(vk)} mit Zeichen vollschichtiger Anteile: Grad-3-Schwelle${wer} (≥ ${t3} %) möglicherweise erreicht – Grad-3-Fläche in Schritt 2 angeben`);
-      else if (vk >= t2 * Z.grenzbereich) pruefen.push(`VKOF etwa ${pz(vk)}: knapp unter der Schwelle${wer} (Grad 2 ≥ ${t2} %); Schätzungen schwanken – Fläche nachmessen`);
-    }
+    // Grad 2 und Grad 3 aus der Foto-Markierung. Grad 3 wird im Foto oft als Grad 2 markiert,
+    // daher zählt die Gesamt-VKOF ab der Grad-2-Schwelle immer (vorsichtig).
+    const g2 = Math.max(0, vk - (d.g3 || 0));
+    if (d.g3 != null && d.g3 >= t3) ja.push(`Im Foto drittgradig markiert: etwa ${pz(d.g3)} der Körperoberfläche (Schwelle${wer} Grad 3 ≥ ${t3} %)`);
+    if (vk >= t2) ja.push(`VKOF Grad 2–3 etwa ${pz(vk)}, davon Grad 2 etwa ${pz(g2)} (Schwelle${wer} Grad 2 ≥ ${t2} %)`);
+    else if (vk >= t3 && d.klinikTief) pruefen.push(`VKOF etwa ${pz(vk)} mit klinischen Zeichen vollschichtiger Anteile: Grad-3-Schwelle${wer} (≥ ${t3} %) möglicherweise erreicht`);
+    else if (vk >= t2 * Z.grenzbereich || (d.g3 != null && d.g3 >= t3 * Z.grenzbereich)) pruefen.push(`VKOF etwa ${pz(vk)}: knapp unter der Schwelle${wer} (Grad 2 ≥ ${t2} %, Grad 3 ≥ ${t3} %); Markierung in Schritt 5 prüfen`);
     if (d.haupt.spanne && d.haupt.spanne[1] >= t2 && vk < t2) pruefen.push(`Die obere Spanne der Foto-Schätzung (${pz(d.haupt.spanne[1])}) erreicht die Schwelle`);
-    if (d.vergleich && d.vergleich.wert >= t2 && vk < t2) pruefen.push(`Die ärztliche Schätzung (${pz(d.vergleich.wert)}) erreicht die Schwelle, die Foto-Schätzung nicht – Fläche prüfen`);
   }
   const regionNamen = [...new Set([...zustand.regionen].filter((id) => Z.regionen[id]).map((id) => Z.regionen[id]))];
   if (regionNamen.length) ja.push(`Besondere Lokalisation: ${regionNamen.join(', ')} (sofern dort Grad 2–3)`);
@@ -1765,23 +1706,15 @@ function cdssHTML(c) {
   // VKOF-Zusammenfassung
   let vkofBlock;
   if (d.haupt) {
-    const andere = [];
-    let abweichung = '';
-    if (d.vergleich) {
-      andere.push(`Ärztliche Kontrollschätzung: etwa ${pz(d.vergleich.wert)} (${d.vergleich.quelle})`);
-      const diff = Math.abs(d.vergleich.wert - d.haupt.wert);
-      if (diff >= 5) abweichung = `Foto und ärztliche Schätzung weichen um ${pz(diff).replace(' %', '')} Prozentpunkte ab. Markierung und Regionsauswahl prüfen; bei Zweifel gilt die ärztliche Beurteilung.`;
-    } else if (!d.haupt.foto && zustand.foto) andere.push('Aus dem Foto konnte keine VKOF errechnet werden (keine Verbrennung erkannt oder keine Region gewählt).');
-    if (d.klinisch.regionen != null && d.klinisch.hand != null) andere.push(`Handflächenregel: etwa ${pz(d.klinisch.hand)}`);
-    if (d.haupt.foto && !zustand.mappingBestaetigt) abweichung += (abweichung ? ' ' : '') + 'Die Markierung ist noch nicht ärztlich bestätigt (Schritt 5).';
     vkofBlock = `
-      <div class="vkof-gross"><span class="vkof-zahl">${pz(d.haupt.wert)}</span><span class="vkof-text">verbrannte Körperoberfläche (Grad 2–3)</span></div>
+      <div class="vkof-gross"><span class="vkof-zahl">${pz(d.haupt.wert)}</span><span class="vkof-text">verbrannte Körperoberfläche (Grad 2–3), automatisch aus dem Foto</span></div>
       <p class="klein" style="margin:4px 0 0">Grundlage: ${esc(d.haupt.quelle)}${d.haupt.spanne ? ` · Spanne ${pz(d.haupt.spanne[0])} bis ${pz(d.haupt.spanne[1])}` : ''}</p>
-      <p style="margin:6px 0 0">Davon drittgradig: <strong>${d.g3 != null ? 'etwa ' + pz(d.g3) : 'nicht angegeben'}</strong>${d.g3quelle ? ` <span class="klein">(${esc(d.g3quelle)})</span>` : ''}${d.g3 == null && d.klinikTief ? ' <span class="klein">– klinische Zeichen sprechen für vollschichtige Anteile</span>' : ''}</p>
-      ${andere.length ? `<p class="klein" style="margin:4px 0 0">${andere.map(esc).join('<br>')}</p>` : ''}
-      ${abweichung ? `<p class="meldung" style="margin-top:6px"><strong>${esc(abweichung)}</strong></p>` : ''}`;
+      <p style="margin:6px 0 0">Davon im Foto drittgradig markiert: <strong>etwa ${pz(d.g3)}</strong> <span class="klein">(Grad 3 wird im Foto oft unterschätzt)</span>${d.klinikTief ? ' <span class="klein">– klinische Zeichen sprechen für vollschichtige Anteile</span>' : ''}</p>
+      ${zustand.mappingBestaetigt ? '' : '<p class="meldung" style="margin-top:6px"><strong>Die Markierung ist noch nicht ärztlich bestätigt (Schritt 5).</strong></p>'}`;
   } else {
-    vkofBlock = '<div class="vkof-gross"><span class="vkof-zahl">?</span><span class="vkof-text">VKOF konnte nicht errechnet werden – bitte Foto hochladen und Körperregion(en) wählen oder in Schritt 2 schätzen. Ohne VKOF sind die Empfehlungen unvollständig.</span></div>';
+    const grund = !zustand.foto ? 'kein Foto hochgeladen' : !zustand.mapping ? 'Foto noch nicht ausgewertet'
+      : !zustand.mapping.gefunden ? 'im Foto keine Verbrennung erkannt' : 'keine Körperregion gewählt';
+    vkofBlock = `<div class="vkof-gross"><span class="vkof-zahl">?</span><span class="vkof-text">VKOF konnte nicht aus dem Foto errechnet werden (${esc(grund)}). Ohne VKOF sind die Empfehlungen unvollständig.</span></div>`;
   }
   // ABSI
   const a = c.absi, bO = absiBand(a.mod.lo), bH = absiBand(a.mod.hi);
@@ -1852,8 +1785,8 @@ function zeigeBericht() {
     </dl>
     <h3>Körperregion(en)</h3>
     <p style="margin:0">${esc(regionenText().join(', ') || 'nicht angegeben')}</p>
-    <h3>Verbrannte Körperoberfläche (VKOF, Grad 2–3) · Schätzung</h3>
-    <p style="margin:0">${(() => { const t = vkofText(vkofBerechnen()); const v = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null; if (v) t.unshift('automatisch aus dem Foto (' + fotoRegionenText(v) + '; ' + (zustand.mappingBestaetigt ? 'ärztlich bestätigte Markierung' : 'NICHT bestätigter Vorschlag der App') + '): alle markierten Areale etwa ' + prozentText((v.vkof23 + v.kof1) / 100, 1) + ', davon Grad 2–3 (VKOF) etwa ' + prozentText(v.vkof23 / 100, 1) + ', Grad 1 etwa ' + prozentText(v.kof1 / 100, 1)); return t.length ? t.map(esc).join('<br>') : 'nicht angegeben'; })()}</p>
+    <h3>Verbrannte Körperoberfläche (VKOF, Grad 2–3) · automatisch aus dem Foto</h3>
+    <p style="margin:0">${(() => { const v = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null; return v ? esc('Automatisch aus dem Foto (' + fotoRegionenText(v) + '; ' + (zustand.mappingBestaetigt ? 'ärztlich bestätigte Markierung' : 'NICHT bestätigter Vorschlag der App') + '): Grad 2–3 (VKOF) etwa ' + prozentText(v.vkof23 / 100, 1) + ', davon drittgradig etwa ' + prozentText(v.vkof3 / 100, 1) + '; Grad 1 etwa ' + prozentText(v.kof1 / 100, 1)) : 'nicht errechnet (kein ausgewertetes Foto oder keine Region gewählt)'; })()}</p>
     <p class="klein" style="margin:4px 0 0">${VORGABEN.vkof.hinweise.map(esc).join(' ')}</p>
     <h3 class="abschnitt-foto">Fotoauswertung (ergänzend)</h3>
     ${b ? '<ul class="aussagen" style="margin-top:10px">' + aussagenFuer(b).map((s) => `<li>${esc(s)}</li>`).join('') + '</ul>' : ''}
@@ -1879,7 +1812,7 @@ $('btn-neustart').addEventListener('click', () => {
   }
   delete k.dataset.scharf; k.textContent = k.dataset.alt;
   zustand = neuerZustand();
-  $('alter').value = ''; $('unfallzeit').value = ''; $('vkof-hand').value = ''; $('vkof-grad3').value = ''; $('gewicht').value = ''; zeigeSeitUnfall();
+  $('alter').value = ''; $('unfallzeit').value = ''; $('gewicht').value = ''; zeigeSeitUnfall();
   document.querySelectorAll('#risiko-felder input').forEach((i) => { i.checked = false; });
   document.querySelectorAll('#geschlecht input').forEach((i) => { i.checked = false; });
   $('klinik-form').reset(); zeigeKlinik();
