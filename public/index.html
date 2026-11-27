@@ -440,7 +440,7 @@ const VORGABEN = {
     einseitigeRegionen: ['rumpf_vorne', 'ruecken', 'gesaess', 'genital'],
     fotoHinweise: [
       'Hochrechnung aus einem einzelnen 2D-Foto: Gewölbte Flächen erscheinen verkürzt, verdeckte Seiten fehlen.',
-      'Die Markierung ist auf vollständige Erfassung eingestellt und kann die Fläche eher überschätzen.',
+      'Die Markierung ist darauf eingestellt, die Fläche weder zu über- noch zu unterschätzen; am einzelnen Bild sind Abweichungen in beide Richtungen möglich (Spanne beachten).',
       'Klinische Bestimmung (z. B. Lund und Browder) bleibt maßgeblich.',
     ],
     hinweise: [
@@ -909,7 +909,15 @@ function fotoVkof(m) {
   const sichtbar = regionPct * faktor;               // sichtbare Körperoberfläche im Foto, in % der gesamten KOF
   const [g1, bl, ws, g3] = m.flaecheJeKlasse;
   const anteil23 = bl + ws + g3;                     // Grad 2–3 (zählt zur VKOF)
-  return { regionen, region, regionPct, sicht, faktor, sichtbar, anteil1: g1, anteil23, vkof23: anteil23 * sichtbar, kof1: g1 * sichtbar };
+  // Spanne aus der Sicherheit des Modells (strenge bis großzügige Schwelle), Grad-2–3-Anteil proportional
+  let spanneAlle = null, spanne23 = null;
+  if (m.spanne) {
+    const gesamt = g1 + anteil23, a23 = gesamt ? anteil23 / gesamt : 0;
+    const lo = Math.min(m.spanne.niedrig, gesamt), hi = Math.max(m.spanne.hoch, gesamt);
+    spanneAlle = [lo * sichtbar, hi * sichtbar];
+    spanne23 = [lo * a23 * sichtbar, hi * a23 * sichtbar];
+  }
+  return { regionen, region, regionPct, sicht, faktor, sichtbar, anteil1: g1, anteil23, vkof23: anteil23 * sichtbar, kof1: g1 * sichtbar, spanneAlle, spanne23 };
 }
 function fotoVkofHTML(m) {
   const v = fotoVkof(m);
@@ -924,10 +932,10 @@ function fotoVkofHTML(m) {
         <label><input type="radio" name="foto-sicht" value="ganz" ${v.sicht === 'ganz' ? 'checked' : ''}><span>die ganze Region</span></label>
       </div></div>
     <div class="info">
-      <strong>Alle markierten Verbrennungsareale: etwa ${prozentText((v.vkof23 + v.kof1) / 100, 1)} der Körperoberfläche</strong>
+      <strong>Alle markierten Verbrennungsareale: etwa ${prozentText((v.vkof23 + v.kof1) / 100, 1)} der Körperoberfläche</strong>${v.spanneAlle ? ` <span class="klein">(Spanne je nach Sicherheit des Modells: ${prozentText(v.spanneAlle[0] / 100, 1)} bis ${prozentText(v.spanneAlle[1] / 100, 1)})</span>` : ''}
       <br>${prozentText(v.anteil1 + v.anteil23)} der sichtbaren Körperfläche × ${v.sichtbar.toLocaleString('de-DE')} % Körperoberfläche
       (${esc(REGIONEN[v.region])} = ${v.regionPct.toLocaleString('de-DE')} %${v.faktor < 1 ? ', davon sichtbar etwa die Hälfte' : ''})
-      <br><strong>davon Grad 2–3 = geschätzte VKOF aus dem Foto: etwa ${prozentText(v.vkof23 / 100, 1)}</strong>
+      <br><strong>davon Grad 2–3 = geschätzte VKOF aus dem Foto: etwa ${prozentText(v.vkof23 / 100, 1)}</strong>${v.spanne23 ? ` <span class="klein">(Spanne ${prozentText(v.spanne23[0] / 100, 1)} bis ${prozentText(v.spanne23[1] / 100, 1)})</span>` : ''}
       <br>davon Grad 1 (zählt nicht zur VKOF): etwa ${prozentText(v.kof1 / 100, 1)}
       <br><span class="klein">Die Unterscheidung Grad 1 / Grad 2 ist auf dem Foto unsicher; die Gesamtfläche ist verlässlicher als die Aufteilung.</span>
       <br><span class="klein">${VORGABEN.vkof.fotoHinweise.map(esc).join(' ')}</span>

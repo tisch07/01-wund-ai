@@ -90,8 +90,15 @@ async function markierWerkzeug(req, res, url) {
     fs.mkdirSync(MARK_DIR, { recursive: true });
     const inhalt = { pfad: d.pfad, w: d.w, h: d.h, kante: d.kante, fertig: !!d.fertig, gespeichert: new Date().toISOString(), rle: d.rle };
     if (d.koerper) inhalt.koerper = d.koerper; // Körperumriss (1 = Körper), optional
+    if (d.quelle === 'claude') inhalt.quelle = 'claude'; // von Claude vorgeschlagen, vom Team noch zu prüfen
     fs.writeFileSync(markDatei(d.pfad), JSON.stringify(inhalt));
     return json(200, { ok: true });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/claude-polygone') {
+    // Von Claude eingezeichnete Umrisse (liegen in daten/privat, nur am eigenen Rechner)
+    if (!lokal) return json(403, { fehler: 'Nur am eigenen Rechner.' });
+    try { return json(200, JSON.parse(fs.readFileSync(path.join(DATEN_DIR, 'privat', 'claude_polygone.json'), 'utf8'))); }
+    catch { return json(404, { fehler: 'Keine Umrisse vorhanden' }); }
   }
   if (req.method === 'POST' && url.pathname === '/api/modell') {
     // Gelerntes Modell als public/modell.js speichern (nur vom eigenen Rechner)
@@ -305,7 +312,7 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && url.pathname === '/api/auswertung') return auswertung(req, res);
   if (req.method === 'POST' && url.pathname === '/api/segmentierung') return segmentierung(req, res);
-  if (url.pathname === '/api/testbilder' || url.pathname === '/api/markierung' || url.pathname === '/api/modell' || url.pathname.startsWith('/daten/')) {
+  if (url.pathname === '/api/testbilder' || url.pathname === '/api/markierung' || url.pathname === '/api/modell' || url.pathname === '/api/claude-polygone' || url.pathname.startsWith('/daten/')) {
     return markierWerkzeug(req, res, url);
   }
   if (req.method === 'GET' && url.pathname === '/api/status') {

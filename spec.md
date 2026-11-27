@@ -218,7 +218,14 @@ Bei 27 von 36 Bildern werden mindestens 80 % der Team-Wundfläche gefunden. Die 
 
 **Körperumriss im Markier-Werkzeug:** Ebene „Körperumriss“ (Taste `O`). Die App schlägt den Umriss vor, das Team korrigiert ihn (Radierer = Hintergrund). Der Umriss wird mit der Markierung gespeichert (`koerper` in der JSON-Datei) und dient zum Lernen einer besseren Körpermaske.
 
-**Offen für das Medizin-Team:** Ist die hohe Sensitivität auf Kosten der Präzision gewollt? Annahme „eine Seite = halbe Region“ prüfen. Mindestens 20–30 Bilder mit Körperumriss markieren, damit die Körpermaske gelernt werden kann.
+**Überarbeitung 27.11.2026 (Ziel: Fläche weder über- noch unterschätzen):**
+- 13 eigene Fotos des Teams von Claude markiert (Verbrennungsareale + Körperumriss, Quelle „claude“, bitte im Markier-Werkzeug prüfen). Typische Fehlerquellen darin: Wundverbände mit Gitter, EKG-Elektroden, Uhren, Netz-Wundauflagen, Personal im Bild, Abdeckungen, abfotografierter Bildschirm.
+- Körpermaske jetzt **gelernt** (Entscheidungswald je Teilfläche): Überdeckung mit dem Körperumriss an nicht gesehenen Bildern 62 % → **80 %**.
+- Schwelle „verbrannt“ auf **0,6** gesetzt (vorher 0,18): Die mittlere Verzerrung der verbrannten Fläche sinkt von +10,8 auf **+0,3 Prozentpunkte** des Bildes, bei Grad 2–3 auf **−0,9**. Mittlerer Fehler pro Bild 9,7 Pp, Median 6,3 Pp, 90 % der Bilder unter 24 Pp; 21 von 49 Bildern ≤ 5 Pp.
+- Die App zeigt zur Fläche eine **Spanne** (strenge Schwelle 0,8 bis großzügige 0,35). Eine breite Spanne bedeutet: Das Modell ist unsicher.
+- Weiterhin fehleranfällig: natürlich rosige Haut (Handfläche, Fußsohle) wird teils als Grad 1 markiert; großflächige Rötung ohne gesunde Vergleichshaut.
+
+**Offen für das Medizin-Team:** Von Claude markierte Bilder prüfen; mehr klinische Fotos mit Körperumriss markieren. Annahme „eine Seite = halbe Region“ prüfen. Mindestens 20–30 Bilder mit Körperumriss markieren, damit die Körpermaske gelernt werden kann.
 
 ## 4. Was die App nie tut
 - Keine Therapieempfehlung, keine Medikamente

@@ -466,14 +466,19 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
       const sp = superpixel(L, A, B, w, h, (modell && modell.superpixel) || 400);
       const regionen = { lab: sp.lab, anzahl: sp.anzahl, X: regionMerkmale(sp, merkmale, regelKl, glanz, w, h) };
 
-      // 6. Körpermaske: nur Haut/Extremitäten/Rumpf auswerten, Hintergrund nie
-      const koerper = koerperMaske(px, sp, regelKl, haut, w, h);
+      // 6. Körpermaske: nur Haut/Extremitäten/Rumpf auswerten, Hintergrund nie.
+      //    Mit gelerntem Körpermodell (aus markierten Körperumrissen) statt der Hautregeln.
+      const koerperModell = optionen.koerperModell !== undefined ? optionen.koerperModell : (modell && modell.koerper);
+      const koerper = koerperModell
+        ? koerperAusWald(sp, regionen.X, koerperModell, w, h)
+        : koerperMaske(px, sp, regelKl, haut, w, h);
       regionen.imKoerper = koerperAnteilJeRegion(sp, koerper);
 
       // 7. Gelerntes Modell
       const istWald = !!(modell && modell.art === 'wald');
       const istZweistufig = !!(modell && modell.art === 'zweistufig');
       const verbranntP = new Float32Array(sp.anzahl); // Anteil der Bäume, die "verbrannt" sagen
+      let spanne = null;
       if (istZweistufig) {
         // Stufe 1: verbrannt ja/nein (auf hohe Sensitivität eingestellt), Stufe 2: welche Klasse
         for (let k = 0; k < sp.anzahl; k++) verbranntP[k] = waldAnteil(modell.verbrannt, regionen.X[k], 1);
@@ -481,6 +486,12 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
         // Was das Modell sicher für verbrannt hält, gehört immer zum Körper (falls die Hautregeln es verpasst haben)
         const sicher = Math.max(modell.schwelle, modell.sicherKoerper || 0.6);
         for (let i = 0; i < n; i++) if (verbranntP[sp.lab[i]] >= sicher) koerper[i] = 1;
+        // Spanne der verbrannten Fläche (Anteil am Körper) bei strenger und großzügiger Schwelle:
+        // zeigt, wie sicher das Modell ist (enge Spanne = sicher)
+        const spX = new Float64Array(sp.anzahl); let kpx = 0;
+        for (let i = 0; i < n; i++) if (koerper[i]) { spX[sp.lab[i]]++; kpx++; }
+        const anteilBei = (t) => { let s2 = 0; for (let k = 0; k < sp.anzahl; k++) if (verbranntP[k] >= t) s2 += spX[k]; return kpx ? s2 / kpx : 0; };
+        spanne = { niedrig: anteilBei(modell.spanneStreng || 0.8), hoch: anteilBei(modell.spanneWeit || 0.35) };
         for (let i = 0; i < n; i++) {
           const k = kr[sp.lab[i]];
           kl[i] = k === 0 ? 0 : (modell.regelSonderklassen && regelKl[i] >= 2 ? regelKl[i] : k);
@@ -527,6 +538,7 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
         // Flächen bezogen auf die im Foto sichtbare Körperoberfläche (für die VKOF-Hochrechnung)
         koerper, koerperAnteil: koerperPx / n,
         flaecheJeKlasse: [1, 2, 3, 4].map((k) => (koerperPx ? zaehler[k] / koerperPx : 0)),
+        spanne, // { niedrig, hoch }: verbrannter Anteil am Körper bei strenger/großzügiger Schwelle (nur mit Modell)
         overlay: mitOverlay ? klassenBild(kl, w, h, 140) : null,
         koerperOverlay: mitOverlay ? koerperBild(koerper, w, h) : null,
         merkmale: optionen.merkmale ? merkmale : undefined,
@@ -585,6 +597,24 @@ function koerperMaske(px, sp, regelKl, haut, w, h, K = MAPPING.koerper) {
     g === groesste || (g >= n * K.minFlaeche && (g >= n * K.grossOhneWunde || teile.some((i) => wunde[i]))));
   return m;
 }
+// Körpermaske aus einem gelernten Entscheidungswald je Teilfläche; Löcher füllen, Splitter verwerfen
+function koerperAusWald(sp, X, wald, w, h) {
+  const n = w * h, jaK = X.map((v) => waldAnteil(wald, v, 1) >= 0.5);
+  let m = new Uint8Array(n);
+  for (let i = 0; i < n; i++) m[i] = jaK[sp.lab[i]] ? 1 : 0;
+  const erreicht = new Uint8Array(n), q = [];
+  const start = (i) => { if (!m[i] && !erreicht[i]) { erreicht[i] = 1; q.push(i); } };
+  for (let x = 0; x < w; x++) { start(x); start((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { start(y * w); start(y * w + w - 1); }
+  while (q.length) {
+    const i = q.pop(), x = i % w, y = (i - x) / w;
+    if (x > 0) start(i - 1); if (x < w - 1) start(i + 1); if (y > 0) start(i - w); if (y < h - 1) start(i + w);
+  }
+  for (let i = 0; i < n; i++) if (!m[i] && !erreicht[i]) m[i] = 1;
+  let groesste = 0; flaechenFiltern(m.slice(), w, h, (g) => { groesste = Math.max(groesste, g); return true; });
+  return flaechenFiltern(m, w, h, (g) => g === groesste || g >= n * 0.03);
+}
+
 function koerperAnteilJeRegion(sp, koerper) {
   const z = new Int32Array(sp.anzahl), s = new Int32Array(sp.anzahl);
   for (let i = 0; i < koerper.length; i++) { z[sp.lab[i]]++; s[sp.lab[i]] += koerper[i]; }
