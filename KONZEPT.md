@@ -1,4 +1,4 @@
-# App-Konzept Wund-AI
+﻿# App-Konzept Wund-AI
 
 > Zielbild der App. Medizinische Inhalte (Klassen, Pflichtsätze, Schwellenwerte) stehen verbindlich in `spec.md`.
 > Status: Entwurf des Teams.
@@ -59,9 +59,10 @@ Präklinisch und stationär: Ärztinnen und Ärzte, Notfallsanitäterinnen und N
 | Screen 1 Patientenassessment (Alter, Geschlecht, Unfallzeitpunkt) | vorhanden |
 | Screen 2 Body Mapping (Vorder- und Rückseite, 13 Regionen) | vorhanden, mindestens eine Region nötig |
 | Screen 3 Foto mit Anleitung, Hilfsrahmen, Prüfung von Auflösung, Schärfe, Belichtung; Vollständigkeit zum Bestätigen | vorhanden. Prüfwerte vorläufig, an Testbildern geprüft |
-| Screen 4 Klinische Befundmatrix | vorhanden, noch ohne Einfluss auf das Profil |
+| Screen 4 Klinische Befundmatrix | vorhanden, wird mit dem Foto verrechnet (spec.md 3c, Entwurf) |
 | Screen 5 Tiefenkarte, Burn Depth Scale, Wahrscheinlichkeitsprofil, Tiefenkorridor, Pflichtsätze, Unsicherheiten | Darstellung vorhanden, nur mit Beispieldaten (`?demo=1`) |
 | Burn Assessment Report mit Drucken / PDF | vorhanden |
 | KI-Auswertung (Claude über den Server) und echte Segmentierungsmaske | offen, nächster Schritt |
 | Regel für den Tiefenkorridor | Platzhalter (Schichten ab 10 %), Medizin-Team |
 | Flutter-App | offen (nach dem Hackathon) |
+

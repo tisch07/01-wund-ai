@@ -23,12 +23,20 @@ Präklinisch und stationär. Für Ärztinnen und Ärzte sowie Notfallsanitäteri
 ## 2. Burn Depth Scale (Schichten)
 | Klasse | Tiefste geschädigte Schicht | Sichtbare Zeichen (mit Quelle) |
 |---|---|---|
-| Grad 1 | Epidermis | _vom Medizin-Team ergänzen_ |
-| Grad 2a | Oberflächliche Dermis | _vom Medizin-Team ergänzen_ |
-| Grad 2b | Tiefe Dermis | _vom Medizin-Team ergänzen_ |
-| Grad 3 | Vollschichtig (bis Subkutis) | _vom Medizin-Team ergänzen_ |
+| Grad 1 | Epidermis | Gerötet, trocken, Haut intakt, keine Blasen; Rekapillarisierung rasch; schmerzhaft [Q1, Q2, Q3] |
+| Grad 2a | Oberflächliche Dermis | Blasen typisch; Wundgrund rosa bis rot, feucht; Rekapillarisierung rasch; sehr schmerzhaft [Q1, Q2, Q3, Q4] |
+| Grad 2b | Tiefe Dermis | Wundgrund fleckig rot oder weißlich; Rekapillarisierung verzögert oder fehlend; Sensibilität reduziert [Q1, Q2, Q4] |
+| Grad 3 | Vollschichtig (bis Subkutis) | Trocken, weiß, braun oder verkohlt, lederartig; kein Abblassen; Rekapillarisierung fehlt; Sensibilität aufgehoben; bei offener Haut ggf. Subkutis sichtbar [Q1, Q2, Q4] |
 
-Quelle(n): _____
+**Stand: Entwurf aus der Literatur.** Die Zeichen wurden aus den unten genannten Quellen zusammengestellt, aber nicht aus den Volltexten übernommen. Das Medizin-Team prüft sie gegen die Originalquellen und die AWMF-Leitlinie, bevor sie als verbindlich gelten. Ein Foto zeigt nur Farbe, Oberfläche, Blasen und Ausdehnung. Rekapillarisierung und Sensibilität kommen aus Screen 4, nicht aus dem Foto.
+
+Quelle(n) (Details und Grenzen in `LITERATUR.md`):
+- **Q1** NHS North Bristol: Burns Assessment (Merkblatt zur Verbrennungstiefe). https://www.nbt.nhs.uk/sites/default/files/attachments/Burns%20Assessment.pdf
+- **Q2** ACI NSW: Recognising burn depths (Poster). https://aci.health.nsw.gov.au/__data/assets/pdf_file/0005/959027/ACI-CCBC-Recognising-burn-depths-poster.pdf
+- **Q3** LHSC London (Kanada): Burn classification (Lehrmaterial). https://www.lhsc.on.ca/critical-care-trauma-centre/edubrief-burn-classification
+- **Q4** AWMF-Leitlinie 044-001: Behandlung thermischer Verletzungen des Erwachsenen (S2k), Kapitel 7.3 Beurteilung der Verbrennungstiefe. https://register.awmf.org/assets/guidelines/044-001l_S2k_Behandlung-thermische-Verletzungen-Erwachsenen_2025-11.pdf (Kapitel noch nicht im Volltext gegengelesen)
+- **Q5** Assessment of burn depth and burn wound healing potential (Übersichtsarbeit, 2008, PubMed 18511202). https://pubmed.ncbi.nlm.nih.gov/18511202/
+- **Q6** Convolutional Neural Networks for Burn Segmentation and Classification Tasks Using RGB Photographs: A Five-Year Systematic Review (medRxiv 2025, Preprint, nicht peer-reviewed). https://www.medrxiv.org/content/10.1101/2025.07.08.25331144.full.pdf
 
 ## 3. Aussagen der App (wortgetreu)
 - Erscheint **immer**: „Eine vollschichtige Schädigung kann nicht sicher ausgeschlossen werden.“
@@ -47,12 +55,85 @@ Quelle(n): _____
 | Sensibilität | erhalten, reduziert, aufgehoben, unklar |
 | Wundoberfläche | feucht, trocken, lederartig, unklar |
 
-**Offen:** Ob und wie diese Angaben das Wahrscheinlichkeitsprofil verändern, legt das Medizin-Team fest. Bis dahin werden sie nur erfasst und angezeigt.
+Die Angaben werden mit dem Foto verrechnet, Regel siehe Abschnitt 3c.
+
+## 3c. Verrechnung von Foto und klinischen Angaben (Entwurf)
+> Entwurf auf Grundlage der Zeichen in Abschnitt 2 und `LITERATUR.md`. Die Zahlen sind **keine gemessenen Werte**, sondern gesetzte Passungsfaktoren. Das Medizin-Team prüft und ändert sie. Im Code stehen sie in `VORGABEN.klinikFaktoren` in `public/index.html`.
+
+**Ablauf**
+1. Die KI liefert aus dem Foto ein Wahrscheinlichkeitsprofil über die vier Schichten (ohne Kenntnis der klinischen Angaben).
+2. Zu jeder ausgefüllten klinischen Angabe gibt es einen Passungsfaktor je Schicht (Tabelle unten). 1 = passt gut, kleinere Werte = passt weniger. „unklar“ und nicht ausgefüllte Angaben haben keinen Einfluss.
+3. Für jede Schicht: Fotowahrscheinlichkeit × Produkt der Faktoren. Jeder Faktor wird vorher mit **0,5 potenziert** (Dämpfung, weil die Angaben nicht unabhängig voneinander sind).
+4. Die vier Werte werden auf 100 % normiert. Keine Schicht fällt unter **1 %** (eine tiefere Schädigung wird nie ganz ausgeschlossen).
+5. Ist das Foto nicht beurteilbar, wird nichts verrechnet. Die klinischen Angaben stehen dann nur im Bericht.
+6. Die Anzeige nennt immer die Grundlage („Foto“ oder „Foto und klinische Angaben“) und zeigt bei Verrechnung auch das Profil nur nach Foto.
+7. Maske, sichtbare Zeichen und Unsicherheiten kommen unverändert aus dem Foto. Pflichtsätze, Schwellenwert für den Satz zu Grad 2b und Tiefenkorridor werden auf das **verrechnete** Profil angewendet.
+
+**Passungsfaktoren** (Reihenfolge: Grad 1, 2a, 2b, 3)
+| Angabe | Wert | Faktoren |
+|---|---|---|
+| Wundgrund | rosig | 0,6 · 1 · 0,4 · 0,05 |
+| | marmoriert | 0,05 · 0,3 · 1 · 0,3 |
+| | weißlich | 0,05 · 0,2 · 0,8 · 0,8 |
+| | nekrotisch | 0,01 · 0,02 · 0,2 · 1 |
+| Blasenbildung | vorhanden | 0,1 · 1 · 0,5 · 0,1 |
+| | fehlend | 1 · 0,4 · 0,6 · 1 |
+| Rekapillarisierung | erhalten | 1 · 1 · 0,3 · 0,03 |
+| | verzögert | 0,1 · 0,3 · 1 · 0,3 |
+| | fehlend | 0,02 · 0,05 · 0,5 · 1 |
+| Sensibilität | erhalten | 1 · 1 · 0,4 · 0,05 |
+| | reduziert | 0,1 · 0,3 · 1 · 0,3 |
+| | aufgehoben | 0,02 · 0,05 · 0,4 · 1 |
+| Wundoberfläche | feucht | 0,5 · 1 · 0,7 · 0,1 |
+| | trocken | 1 · 0,1 · 0,5 · 0,8 |
+| | lederartig | 0,02 · 0,03 · 0,2 · 1 |
+
+**Begründung:** Die Zuordnung folgt den Zeichen in Abschnitt 2 (Q1–Q4). Rekapillarisierung und Sensibilität sind laut Quellen die wichtigsten Unterscheidungsmerkmale zwischen oberflächlicher und tiefer Dermis und kommen nicht aus dem Foto, deshalb tragen sie viel zum Profil bei. Ein Wert wie 0,3 für „Grad 2b bei erhaltener Rekapillarisierung“ ist eine Setzung, keine Studienzahl. Die Wirkung der Regel ist **nicht gegen Patientendaten validiert**.
+
+**Offen für das Medizin-Team:** Faktoren prüfen, Dämpfung (0,5) und Untergrenze (1 %) bestätigen, ob die Zeit seit dem Unfall das Profil zusätzlich verändern soll.
 
 ## 3b. Dynamik der Verbrennung (wortgetreu)
 - Verbrennungen und Verbrühungen sind dynamisch: Innerhalb von 24–72 Stunden kann es zu einer Nachtiefung kommen.
 - Deshalb wird der **Unfallzeitpunkt** im Patientenassessment erfasst (Screen 1) und im Bericht mit der Zeit seit dem Unfall angezeigt.
 - Bei den Grenzen im Ergebnis und im Bericht steht immer: „Verbrennungen und Verbrühungen sind dynamisch: Innerhalb von 24–72 Stunden kann es zu einer Nachtiefung kommen. Die Einschätzung gilt nur für den Zeitpunkt der Aufnahme.“
+
+## 3d. Burn Depth Mapping im Foto (Entwurf)
+> Entwurf. Das Mapping wird **im Browser aus den Pixeln und Farbunterschieden** des Fotos berechnet, nicht von der KI gezeichnet. Die Farbgrenzen sind vorläufig und **nicht an Patientenbildern validiert**. Im Code: `MAPPING` in `public/index.html`. Grundlage der Zeichen: Abschnitt 2.
+
+**Vier Markierungen** (Clinical-Blue-Töne und Violett, keine Ampelfarben):
+| Markierung | Was im Foto erkannt wird | Aussage |
+|---|---|---|
+| Oberflächlich (Grad 1) | gerötete Fläche, kein Glanz, keine Blasenzeichen (Haut intakt) | oberflächliche Verbrennung |
+| Grad 2, Blasen | gerötete oder durchscheinende Fläche mit Glanzpunkten, die auf Blasen oder feuchten Wundgrund hindeuten | Grad 2; **Wundgrund nicht beurteilbar, Grad 2a und 2b nicht sicher unterscheidbar** |
+| Weißlich | Fläche heller und weniger rot als die gesunde Haut | **dringend klinisch beurteilen (Rekapillarisierungszeit)** |
+| Imponiert drittgradig (Grad 3) | sehr dunkle (braune bis schwarze, verkohlte) Fläche | drittgradig imponierend |
+
+**Verfahren**
+1. Als Bezug dient die mittlere Hautfarbe des Bildrands (äußere 8 %). Das Foto soll deshalb ringsum etwas gesunde Haut zeigen.
+2. Jeder Pixel wird im Farbraum CIELAB mit dem Bezug verglichen (Helligkeit L, Rot-Grün a, Gelb-Blau b). Pixel mit deutlichem Farbabstand gelten als verändert.
+3. Einteilung der veränderten Pixel nach Helligkeit, Rotanteil und Glanz (Schwellen in `MAPPING.schwellen`). Danach werden Einzelpixel geglättet und sehr kleine Flächen entfernt.
+4. Die Anteile je Markierung beziehen sich auf die markierte Fläche, nicht auf die Körperoberfläche.
+
+**Wortgetreue Aussagen zum Mapping**
+- Bei weißlichen Bereichen (Anteil ab Platzhalter 2 % der markierten Fläche): „Weißlich imponierende Bereiche sollten dringend klinisch beurteilt werden (Rekapillarisierungszeit).“
+- Bei Bereichen mit Blasen (Anteil ab Platzhalter 2 %): „Wo Blasen sichtbar sind, ist der Wundgrund auf dem Foto nicht beurteilbar. Eine sichere Unterscheidung zwischen Grad 2a und 2b ist nicht möglich.“
+
+**Bekannte Grenzen:** Beleuchtung, Hauttyp, Schatten, Blut, Kleidung, Salben und Verbände verfälschen Farben. Glanz ist nur ein Hinweis auf Blasen. Eine Markierung ist ein Vorschlag zur Orientierung, keine Messung. **Offen für das Medizin-Team:** Schwellen, Anteilsgrenzen und ob weitere Markierungen nötig sind.
+
+## 3e. Tiefenprofil ohne KI (Entwurf)
+> Wird genutzt, solange keine KI angebunden ist (kein API-Schlüssel). Entwurf, nicht validiert. Im Code: `profilAusMapping` in `public/index.html`.
+
+1. Grundlage ist das Mapping aus Abschnitt 3d. Jede Markierung verteilt ihren Flächenanteil auf die Schichten:
+   - Oberflächlich → Grad 1
+   - Grad 2, Blasen → je zur Hälfte Grad 2a und 2b (nicht sicher unterscheidbar)
+   - Weißlich → je zur Hälfte Grad 2b und 3 (ohne Rekapillarisierung nicht unterscheidbar)
+   - Imponiert drittgradig → Grad 3
+2. Wegen der Unsicherheit einer reinen Farbanalyse wird das Ergebnis zu **80 %** daraus und zu **20 %** aus einer Gleichverteilung über alle vier Schichten gebildet.
+3. Danach wird wie in Abschnitt 3c mit den klinischen Angaben verrechnet.
+4. Werden keine abgrenzbaren Veränderungen erkannt, gilt das Bild als nicht beurteilbar.
+5. Die Anzeige nennt als Grundlage „Farbanalyse des Fotos (ohne KI)“.
+
+**Grenze:** Flächenanteile sind keine Wahrscheinlichkeiten für die Tiefe. Eine kleine tiefe Stelle kann klinisch entscheidend sein, auch wenn ihr Anteil klein ist. Deshalb stehen die Pflichtsätze immer dabei.
 
 ## 4. Was die App nie tut
 - Keine Therapieempfehlung, keine Medikamente
@@ -60,4 +141,5 @@ Quelle(n): _____
 - _weitere Punkte ergänzen_
 
 ## 5. Im Zweifel die sichere Seite
+_Literaturstand (siehe `LITERATUR.md`, Abschnitt 2): Die Quellen widersprechen sich, ob die Tiefe eher über- oder unterschätzt wird. Entscheidung liegt beim Medizin-Team._
 _Überlegung des Medizin-Teams: Lieber Übertriage (tiefer einschätzen) oder Untertriage? Begründung:_
