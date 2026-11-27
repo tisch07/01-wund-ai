@@ -192,6 +192,32 @@
   .bericht dd { margin: 0; }
   .bericht-foto { max-width: 280px; border-radius: 8px; display: block; }
   .bericht-kopf { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+  .abschnitt-foto { border-top: 1px solid var(--rand); padding-top: 14px; margin-top: 22px; }
+
+  /* Entscheidungsunterstützung (CDSS) */
+  .cdss { margin-top: 10px; }
+  .cdss-band { background: var(--hinweis-bg); color: var(--hinweis-text); border: 1px solid #e8d38f; border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; font-weight: 600; margin-bottom: 12px; }
+  .vkof-gross { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; background: var(--akzent-dunkel); color: #fff; border-radius: 10px; padding: 12px 16px; }
+  .vkof-zahl { font-size: 2.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .vkof-text { font-size: 1.05rem; font-weight: 600; }
+  .cdss-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 14px; }
+  .cdss-kachel { border: 1px solid var(--rand); border-left-width: 6px; border-radius: 10px; padding: 10px 12px; background: #fff; }
+  .cdss-kachel ul { margin: 4px 0 8px; padding-left: 18px; font-size: 0.92rem; }
+  .cdss-kachel p { margin: 4px 0 0; }
+  .cdss-kopf { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--leise); }
+  .cdss-titel { font-weight: 700; font-size: 1.02rem; margin: 2px 0 6px; }
+  .st-ja { border-left-color: #b3261e; background: #fdf1f0; }
+  .st-ja .cdss-titel { color: #8c1d18; }
+  .st-pruefen { border-left-color: #c77700; background: var(--warnung-bg); }
+  .st-pruefen .cdss-titel { color: var(--warnung); }
+  .st-nein { border-left-color: #2e7d4f; background: #eef8f1; }
+  .st-unbekannt, .st-info { border-left-color: var(--akzent); background: var(--akzent-hell); }
+  .cdss-check { margin: 0; padding-left: 22px; }
+  .cdss-check li { margin-bottom: 6px; }
+  table.absi { border-collapse: collapse; width: 100%; max-width: 560px; font-size: 0.92rem; }
+  table.absi td { border-bottom: 1px solid var(--rand); padding: 5px 8px 5px 0; vertical-align: top; }
+  table.absi td.pkt { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  @media print { .cdss-kachel { break-inside: avoid; } .vkof-gross { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 
   @media (max-width: 600px) {
     .skala { grid-template-columns: 58px 24px 1fr; gap: 0 8px; }
@@ -246,6 +272,15 @@
         <p class="info" id="hinweis-unfallzeit" style="margin:10px 0 0"></p>
       </div>
     </div>
+    <div class="karte">
+      <h3 style="margin-top:0">Unfallhergang und Risikofaktoren</h3>
+      <p class="erklaerung">Diese Angaben braucht die Entscheidungsunterstützung im Bericht (Zentrum, Intensivstation, Volumen, präklinische Maßnahmen). „unklar“ wird vorsichtig gewertet.</p>
+      <div class="feld">
+        <label for="gewicht">Körpergewicht (kg, geschätzt)</label>
+        <input id="gewicht" type="number" min="1" max="300" inputmode="decimal" placeholder="z. B. 75">
+      </div>
+      <div id="risiko-felder"></div>
+    </div>
   </section>
 
   <!-- ============ Screen 2: Body Mapping ============ -->
@@ -261,6 +296,11 @@
       <div class="feld" style="margin-top:10px">
         <label for="vkof-hand">Alternativ: Fläche in Handflächen des Patienten (inkl. Finger)</label>
         <input type="number" id="vkof-hand" min="0" max="100" step="0.5" inputmode="decimal" placeholder="z. B. 3">
+      </div>
+      <div class="feld">
+        <label for="vkof-grad3">Davon drittgradig (% der gesamten Körperoberfläche, falls abschätzbar)</label>
+        <input type="number" id="vkof-grad3" min="0" max="100" step="0.5" inputmode="decimal" placeholder="z. B. 2">
+        <div class="klein" style="margin-top:4px">Wichtig für die Verlegungskriterien (Grad 3 hat eine niedrigere Schwelle) und für den ABSI-Score.</div>
       </div>
       <div class="info" id="vkof-ergebnis" style="margin-top:10px" aria-live="polite"></div>
     </div>
@@ -460,6 +500,51 @@ const VORGABEN = {
     ],
   },
 
+  // ================================================================
+  // CLINICAL DECISION SUPPORT (spec.md Abschnitt 3i) – ENTWURF, auf ausdrückliche Anweisung
+  // des Teams (Chat, 27.11.2026). Werte aus der Recherche, Quellen in LITERATUR.md Abschnitt 7.
+  // Vom Medizin-Team gegen den Originaltext der Leitlinien prüfen!
+  //   [LL-E] AWMF S2k 044-001 Erwachsene, Version 8.0 (Update 2025)
+  //   [LL-K] AWMF S2k 006-128 Kinder, Version 3.0 (2024)
+  //   [SEK]  Sekundärquelle, nicht wörtlich aus der Leitlinie
+  //   PLATZHALTER = keine Leitlinienzahl gefunden, Wert vom Medizin-Team festlegen
+  // ================================================================
+  cdss: {
+    kindBisAlter: 16, // unter 16 Jahren gelten die Kinder-Werte
+    // Kühlen nur kleiner Flächen, Unterkühlung vermeiden [LL-E, S1-LL]. Ab welcher VKOF „groß“: PLATZHALTER 10 %.
+    kuehlenBisVkof: 10,
+    zentrum: {
+      // [LL-E]/[SEK]: Grad 2 ≥ 15 % bzw. Grad 3 ≥ 10 % VKOF; Kinder Grad 2 ≥ 10 %, Grad 3 ≥ 5 %
+      grad2: { erw: 15, kind: 10 },
+      grad3: { erw: 10, kind: 5 },
+      grenzbereich: 0.7, // ab 70 % der Schwelle: Grenzbereich, Rücksprache (PLATZHALTER)
+      regionen: { kopf: 'Gesicht / Hals', hand_re: 'Hände', hand_li: 'Hände', fuss_re: 'Füße', fuss_li: 'Füße', genital: 'Anogenitalregion' },
+      zeitpunkt: [
+        'Verlegung ins Zentrum hängt vom Zustand, der Transportstrecke und dem Transportrisiko ab. [LL-E]',
+        'Stabil und Zentrum in vertretbarer Zeit erreichbar: primär ins Zentrum. Sonst Erstversorgung im nächsten geeigneten Traumazentrum und frühe Sekundärverlegung. [LL-E]',
+        'Freie Betten über die Zentrale Anlaufstelle für die Vermittlung von Betten für Schwerbrandverletzte erfragen. [SEK]',
+      ],
+    },
+    // PLATZHALTER: Für die Intensivstation wurde keine Leitlinienschwelle gefunden.
+    its: { vkof: { erw: 20, kind: 10 }, absi: 6 },
+    // Volumen [LL-E]: präklinisch Erwachsene 1000 ml in den ersten 2 h, balancierte Vollelektrolytlösung,
+    // vorgewärmt; präklinisch KEINE Formeln (Parkland/Baxter). Formeln nur bei Verzögerung oder
+    // Erstversorgung außerhalb eines Zentrums. Noradrenalin bei anhaltender Hypotonie trotz Volumen.
+    // Kinder: etwa 10 ml/kg KG [SEK, rd-factsheets] – in [LL-K] prüfen.
+    // Ab welcher VKOF infundiert wird: keine Leitlinienzahl gefunden → PLATZHALTER 10 % [SEK: Volumenmangelschock ab etwa 10 % möglich].
+    volumen: { abVkof: { erw: 10, kind: 10 }, grenzVkof: 5, erwMl: 1000, erwStunden: 2, kindMlProKg: 10, parklandMl: 4 },
+    // Modifizierter ABSI (ENTWURF): Original nach Tobiasen 1982; modifiziert = Punkt für
+    // vollschichtige Verbrennung erst ab dieser VKOF (Heidelberger Studie, siehe LITERATUR.md).
+    absi: {
+      alter: [[20, 1], [40, 2], [60, 3], [80, 4], [Infinity, 5]], // bis einschließlich Alter → Punkte
+      vollschichtAbVkof: 20,
+      ueberleben: [ // [bis Punkte, Bedrohung, Überlebenswahrscheinlichkeit]
+        [3, 'sehr gering', '≥ 99 %'], [5, 'mäßig', 'etwa 98 %'], [7, 'mäßig schwer', '80–90 %'],
+        [9, 'ernst', '50–70 %'], [11, 'schwer', '20–40 %'], [Infinity, 'maximal', '≤ 10 %'],
+      ],
+    },
+  },
+
   // Hinweis in Screen 1, warum der Unfallzeitpunkt wichtig ist (Vorgabe aus dem Team).
   hinweisUnfallzeit: 'Verbrennungen und Verbrühungen sind dynamisch: Innerhalb von 24–72 Stunden kann es zu einer Nachtiefung kommen.',
 };
@@ -550,8 +635,9 @@ let zustand;
 function neuerZustand() {
   return {
     screen: 1, weitester: 1,
-    patient: { alter: '', geschlecht: '', unfallzeit: '' },
-    regionen: new Set(), vkof: { anteil: {}, hand: '' }, fotoRegion: '', fotoSicht: {}, mappingFehler: '', mappingOriginal: null, mappingKorrigiert: false, mappingBestaetigt: false,
+    patient: { alter: '', geschlecht: '', unfallzeit: '', gewicht: '' },
+    risiko: {},
+    regionen: new Set(), vkof: { anteil: {}, hand: '', grad3: '' }, fotoRegion: '', fotoSicht: {}, mappingFehler: '', mappingOriginal: null, mappingKorrigiert: false, mappingBestaetigt: false,
     foto: null, pruefung: null, vollstaendig: false, trotzdem: false,
     klinik: {},
     befund: null, befundIstBeispiel: false, laeuft: false, fehler: '', mapping: null, mappingLaeuft: false,
@@ -639,6 +725,21 @@ function seitUnfallText() {
 }
 function zeigeSeitUnfall() { $('seit-unfall').textContent = seitUnfallText(); }
 $('hinweis-unfallzeit').textContent = VORGABEN.hinweisUnfallzeit;
+$('gewicht').addEventListener('input', (e) => { zustand.patient.gewicht = e.target.value; });
+// Unfallhergang und Risikofaktoren (für die Entscheidungsunterstützung im Bericht)
+const RISIKO = [
+  { id: 'mechanismus', name: 'Mechanismus', werte: ['Flamme / Feuer', 'Verbrühung', 'Kontakt', 'Explosion', 'Strom', 'Blitz', 'Chemie (Verätzung)', 'unklar'] },
+  { id: 'inhalation', name: 'Inhalationstrauma (Rauch in geschlossenem Raum, Ruß im Gesicht/Mund, Heiserkeit, Stridor)', werte: ['ja', 'Verdacht', 'nein', 'unklar'] },
+  { id: 'zirkulaer', name: 'Zirkuläre Verbrennung (Extremität, Hals oder Rumpf rundherum)', werte: ['ja', 'nein', 'unklar'] },
+  { id: 'gelenke', name: 'Große Gelenke oder Achsel betroffen', werte: ['ja', 'nein', 'unklar'] },
+  { id: 'begleit', name: 'Begleitverletzungen oder relevante Vorerkrankungen', werte: ['ja', 'nein', 'unklar'] },
+  { id: 'instabil', name: 'Atemweg, Atmung, Kreislauf oder Bewusstsein gestört', werte: ['ja', 'nein', 'unklar'] },
+];
+$('risiko-felder').innerHTML = RISIKO.map((r) => `
+  <fieldset class="klinik-gruppe"><legend>${esc(r.name)}</legend>
+    <div class="chips">${r.werte.map((w) => `<label><input type="radio" name="risiko-${r.id}" data-risiko="${r.id}" value="${esc(w)}"><span>${esc(w)}</span></label>`).join('')}</div>
+  </fieldset>`).join('');
+$('risiko-felder').addEventListener('change', (e) => { const id = e.target.dataset.risiko; if (id) zustand.risiko[id] = e.target.value; });
 
 /* ================================================================
    Screen 2 · Body Mapping
@@ -749,6 +850,7 @@ function zeigeVkofErgebnis() {
 }
 $('vkof-eingabe').addEventListener('input', (e) => { const id = e.target.dataset.vkof; if (!id) return; zustand.vkof.anteil[id] = e.target.value; zeigeVkofErgebnis(); });
 $('vkof-hand').addEventListener('input', (e) => { zustand.vkof.hand = e.target.value; zeigeVkofErgebnis(); });
+$('vkof-grad3').addEventListener('input', (e) => { zustand.vkof.grad3 = e.target.value; });
 $('alter').addEventListener('input', () => zeigeVkofEingabe());
 zeigeRegionen();
 
@@ -1421,6 +1523,232 @@ if (DEMO) {
 }
 
 /* ================================================================
+   Clinical Decision Support (spec.md Abschnitt 3i, ENTWURF)
+   Regeln und Zahlen stehen in VORGABEN.cdss. Hier nur die Auswertung.
+   ================================================================ */
+const zahl = (x) => (x === '' || x == null || !Number.isFinite(Number(x))) ? null : Number(x);
+const pz = (x) => (Math.round(x * 10) / 10).toLocaleString('de-DE') + ' %';
+
+// Welche VKOF gilt? Klinische Schätzung vor Foto-Hochrechnung.
+function cdssVkof() {
+  const v = vkofBerechnen();
+  const f = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null;
+  const fotoG3 = f ? zustand.mapping.flaecheJeKlasse[3] * f.sichtbar : null;
+  let haupt = null;
+  if (v.regionen != null) haupt = { wert: v.regionen, quelle: `klinische Schätzung nach Lund und Browder (${v.gruppe.text})` };
+  else if (v.hand != null) haupt = { wert: v.hand, quelle: 'klinische Schätzung nach Handflächenregel' };
+  else if (f) haupt = { wert: f.vkof23, spanne: f.spanne23, foto: true,
+    quelle: 'Hochrechnung aus dem Foto, ' + (zustand.mappingBestaetigt ? 'ärztlich bestätigte Markierung' : 'NICHT ärztlich bestätigter Vorschlag der App') };
+  let g3 = zahl(zustand.vkof.grad3), g3quelle = g3 != null ? 'klinische Angabe' : '';
+  if (g3 == null && haupt && haupt.foto && fotoG3 != null) { g3 = fotoG3; g3quelle = 'aus dem Foto (unsicher, Grad 3 wird oft unterschätzt)'; }
+  if (g3 != null && haupt) g3 = Math.min(g3, haupt.wert);
+  const k = zustand.klinik;
+  const klinikTief = k.wundgrund === 'nekrotisch' || k.oberflaeche === 'lederartig' || k.rekapillarisierung === 'fehlend' || k.sensibilitaet === 'aufgehoben';
+  // Vollschichtige Anteile: klinische Angabe > klinische Zeichen > unbekannt (Foto allein zu unsicher)
+  const vollschicht = g3quelle === 'klinische Angabe' ? g3 > 0 : (klinikTief ? true : null);
+  return { haupt, g3, g3quelle, vollschicht, klinikTief, fotoG3, foto: f, klinisch: v };
+}
+
+function absiBand(p) { return VORGABEN.cdss.absi.ueberleben.find(([bis]) => p <= bis); }
+function absiBerechnen(d) {
+  const A = VORGABEN.cdss.absi, alter = zahl(zustand.patient.alter), g = zustand.patient.geschlecht, inh = zustand.risiko.inhalation;
+  const zeilen = [], fehlt = [];
+  let lo = 0, hi = 0;
+  const add = (name, a, b, text) => { lo += a; hi += b; zeilen.push({ name, text, a, b }); };
+  if (g === 'weiblich') add('Geschlecht', 1, 1, 'weiblich');
+  else if (g === 'männlich') add('Geschlecht', 0, 0, 'männlich');
+  else { add('Geschlecht', 0, 1, 'nicht angegeben'); fehlt.push('Geschlecht'); }
+  if (alter != null) { const p = A.alter.find(([bis]) => alter <= bis)[1]; add('Alter', p, p, `${alter} Jahre`); }
+  else { add('Alter', 1, 5, 'nicht angegeben'); fehlt.push('Alter'); }
+  if (inh === 'ja') add('Inhalationstrauma', 1, 1, 'ja');
+  else if (inh === 'nein') add('Inhalationstrauma', 0, 0, 'nein');
+  else { add('Inhalationstrauma', 0, 1, inh || 'nicht angegeben'); fehlt.push('Inhalationstrauma'); }
+  const vk = d.haupt ? d.haupt.wert : null;
+  if (vk != null) { const p = vk <= 0 ? 0 : Math.min(10, Math.ceil(vk / 10)); add('VKOF', p, p, pz(vk)); }
+  else { add('VKOF', 1, 10, 'nicht angegeben'); fehlt.push('VKOF'); }
+  const vs = d.vollschicht === true ? [1, 1] : d.vollschicht === false ? [0, 0] : [0, 1];
+  if (d.vollschicht == null) fehlt.push('vollschichtige Anteile');
+  const orig = { lo: lo + vs[0], hi: hi + vs[1] };
+  // Modifiziert (ENTWURF): Vollschicht-Punkt erst ab A.vollschichtAbVkof % VKOF
+  const zaehlt = vk == null ? null : vk >= A.vollschichtAbVkof;
+  const mod = zaehlt === true ? orig : zaehlt === false ? { lo, hi } : { lo, hi: hi + vs[1] };
+  zeilen.push({ name: 'Vollschichtige Verbrennung', text: d.vollschicht === true ? 'ja' : d.vollschicht === false ? 'nein' : 'unklar', a: vs[0], b: vs[1],
+    mod: zaehlt === false ? `im modifizierten Score nicht gewertet (VKOF < ${A.vollschichtAbVkof} %)` : '' });
+  return { orig, mod, zeilen, fehlt };
+}
+
+function cdssAuswerten() {
+  const C = VORGABEN.cdss, Z = C.zentrum, r = zustand.risiko;
+  const alter = zahl(zustand.patient.alter), kind = alter != null && alter < C.kindBisAlter;
+  const gruppe = kind ? 'kind' : 'erw';
+  const d = cdssVkof(), vk = d.haupt ? d.haupt.wert : null;
+  const absi = absiBerechnen(d);
+  const strom = r.mechanismus === 'Strom' || r.mechanismus === 'Blitz';
+  const inhal = r.inhalation === 'ja' || r.inhalation === 'Verdacht';
+
+  // --- Zentrum ---
+  const t2 = Z.grad2[gruppe], t3 = Z.grad3[gruppe], ja = [], pruefen = [];
+  const wer = kind ? ' (Kinder)' : '';
+  if (vk != null) {
+    if (d.g3 != null && d.g3quelle === 'klinische Angabe') {
+      const g2 = Math.max(0, vk - d.g3);
+      if (d.g3 >= t3) ja.push(`Grad 3 auf ${pz(d.g3)} der Körperoberfläche (Schwelle${wer} ≥ ${t3} %)`);
+      if (g2 >= t2) ja.push(`Grad 2 auf ${pz(g2)} der Körperoberfläche (Schwelle${wer} ≥ ${t2} %)`);
+      if (d.g3 < t3 && g2 < t2 && (d.g3 >= t3 * Z.grenzbereich || g2 >= t2 * Z.grenzbereich))
+        pruefen.push(`Fläche knapp unter der Schwelle (Grad 2: ${pz(g2)}, Grad 3: ${pz(d.g3)}); Schätzungen schwanken – Fläche nachmessen`);
+    } else {
+      if (vk >= t2) ja.push(`VKOF Grad 2–3 etwa ${pz(vk)}: erreicht die Schwelle${wer} (Grad 2 ≥ ${t2} %, Grad 3 ≥ ${t3} %); Aufteilung Grad 2/3 nicht angegeben`);
+      else if (vk >= t3 && d.vollschicht) pruefen.push(`VKOF etwa ${pz(vk)} mit Zeichen vollschichtiger Anteile: Grad-3-Schwelle${wer} (≥ ${t3} %) möglicherweise erreicht – Grad-3-Fläche in Schritt 2 angeben`);
+      else if (vk >= t2 * Z.grenzbereich) pruefen.push(`VKOF etwa ${pz(vk)}: knapp unter der Schwelle${wer} (Grad 2 ≥ ${t2} %); Schätzungen schwanken – Fläche nachmessen`);
+    }
+    if (d.haupt.spanne && d.haupt.spanne[1] >= t2 && vk < t2) pruefen.push(`Die obere Spanne der Foto-Schätzung (${pz(d.haupt.spanne[1])}) erreicht die Schwelle`);
+  }
+  const regionNamen = [...new Set([...zustand.regionen].filter((id) => Z.regionen[id]).map((id) => Z.regionen[id]))];
+  if (regionNamen.length) ja.push(`Besondere Lokalisation: ${regionNamen.join(', ')} (sofern dort Grad 2–3)`);
+  if (zustand.regionen.has('gesaess')) pruefen.push('Gesäß betroffen: Beteiligung der Anogenitalregion prüfen');
+  if (r.gelenke === 'ja') ja.push('Große Gelenke oder Achsel betroffen');
+  if (r.zirkulaer === 'ja') ja.push('Zirkuläre Verbrennung');
+  if (strom) ja.push(r.mechanismus === 'Blitz' ? 'Blitzschlag' : 'Stromverletzung');
+  if (r.mechanismus === 'Chemie (Verätzung)') ja.push('Chemische Verletzung (Verätzung)');
+  if (r.inhalation === 'ja') ja.push('Inhalationstrauma');
+  if (r.inhalation === 'Verdacht') ja.push('Verdacht auf Inhalationstrauma');
+  if (r.begleit === 'ja') ja.push('Begleitverletzungen oder relevante Vorerkrankungen');
+  const offen = RISIKO.filter((x) => !r[x.id] || r[x.id] === 'unklar').map((x) => x.name.split(' (')[0]);
+  const zentrum = {
+    status: ja.length ? 'ja' : pruefen.length ? 'pruefen' : vk == null ? 'unbekannt' : 'nein',
+    ja, pruefen, offen,
+    titel: ja.length ? 'Verlegung in ein Zentrum für Schwerbrandverletzte indiziert'
+      : pruefen.length ? 'Grenzfall: Rücksprache mit einem Zentrum für Schwerbrandverletzte'
+      : vk == null ? 'Nicht beurteilbar: VKOF fehlt' : 'Kein Verlegungskriterium erfüllt',
+    zeit: ja.length || pruefen.length ? Z.zeitpunkt.slice() : [],
+  };
+  if (ja.length && (r.instabil === 'ja' || inhal)) zentrum.zeit.unshift('Zuerst Atemweg und Kreislauf sichern; ein gefährdeter Atemweg wird vor dem Transport gesichert.');
+
+  // --- Intensivstation (PLATZHALTER-Schwellen) ---
+  const itsGruende = [];
+  if (r.inhalation === 'ja') itsGruende.push('Inhalationstrauma (Atemweg kann zuschwellen)');
+  if (r.inhalation === 'Verdacht') itsGruende.push('Verdacht auf Inhalationstrauma: Atemweg engmaschig überwachen');
+  if (r.instabil === 'ja') itsGruende.push('Atemweg, Atmung, Kreislauf oder Bewusstsein gestört');
+  if (strom) itsGruende.push('Strom/Blitz: Überwachung des Herzrhythmus');
+  if (vk != null && vk >= C.its.vkof[gruppe]) itsGruende.push(`VKOF ≥ ${C.its.vkof[gruppe]} %${wer}: großer Volumenbedarf, Gefahr von Schock und Unterkühlung`);
+  if (absi.mod.lo >= C.its.absi) itsGruende.push(`Modifizierter ABSI ≥ ${C.its.absi} (Überlebenswahrscheinlichkeit unter 90 %)`);
+  const its = { status: itsGruende.length ? 'ja' : vk == null ? 'unbekannt' : 'nein', gruende: itsGruende,
+    titel: itsGruende.length ? 'Intensivmedizinische Behandlung bzw. Überwachung wahrscheinlich nötig' : vk == null ? 'Nicht beurteilbar: VKOF fehlt' : 'Kein Hinweis auf Intensivpflicht aus den Angaben' };
+
+  // --- Volumen ---
+  const V = C.volumen, kg = zahl(zustand.patient.gewicht);
+  const ab = V.abVkof[gruppe];
+  const vol = { status: vk == null ? 'unbekannt' : vk >= ab ? 'ja' : vk >= V.grenzVkof ? 'pruefen' : 'nein', punkte: [] };
+  if (r.instabil === 'ja' && vol.status !== 'ja') vol.status = 'ja';
+  vol.titel = vol.status === 'ja' ? 'Volumentherapie voraussichtlich notwendig' : vol.status === 'pruefen' ? 'Volumentherapie erwägen' : vol.status === 'nein' ? 'Volumentherapie wegen der Verbrennung voraussichtlich nicht nötig' : 'Nicht beurteilbar: VKOF fehlt';
+  if (vol.status === 'ja' || vol.status === 'pruefen') {
+    if (kind) vol.punkte.push(`Kinder: etwa ${V.kindMlProKg} ml/kg KG${kg ? ` = etwa ${Math.round(V.kindMlProKg * kg)} ml` : ' (Gewicht angeben für ml-Wert)'} balancierte, vorgewärmte Vollelektrolytlösung [Sekundärquelle – in Leitlinie 006-128 prüfen].`);
+    else vol.punkte.push(`Erwachsene: ${V.erwMl} ml balancierte kristalloide Vollelektrolytlösung, vorgewärmt, in den ersten ${V.erwStunden} Stunden nach dem Unfall [Leitlinie 044-001].`);
+    vol.punkte.push('Präklinisch keine Formeln (Parkland/Baxter) verwenden [Leitlinie 044-001].');
+    if (!kind) vol.punkte.push('Anhaltende Hypotonie trotz ausreichender Volumengabe: Noradrenalin [Leitlinie 044-001, Update 2025].');
+    if (vol.status === 'pruefen') vol.punkte.push(`VKOF unter ${ab} %: Zugang legen; Infusion je nach Kreislauf und Transportzeit.`);
+    const min = zustand.patient.unfallzeit ? (Date.now() - new Date(zustand.patient.unfallzeit).getTime()) / 60000 : null;
+    if (min != null && min > V.erwStunden * 60) vol.punkte.push(`Unfall liegt mehr als ${V.erwStunden} Stunden zurück: Bei Verzögerung oder Versorgung außerhalb eines Zentrums Volumen nach Formel (VKOF, Gewicht) berechnen [Leitlinie 044-001].`);
+    if (!kind && kg && vk) {
+      const ges = V.parklandMl * kg * vk;
+      vol.punkte.push(`Nur zur Orientierung für die Klinik, nicht präklinisch: Parkland-Formel ${V.parklandMl} ml × ${kg} kg × ${pz(vk).replace(' %', '')} = etwa ${Math.round(ges / 100) * 100} ml in 24 h, davon die Hälfte in den ersten 8 h ab Unfall.`);
+    }
+  }
+
+  // --- Débridement / Dusch-Débridement ---
+  const b = zustand.befund, tief = d.vollschicht === true || (b && b.profil && (b.profil.grad2b || 0) + (b.profil.grad3 || 0) >= 0.5);
+  const deb = { punkte: [] };
+  if (ja.length || pruefen.length) {
+    deb.titel = 'Wundreinigung und Débridement im Zentrum';
+    deb.punkte.push('Vor der Verlegung nur sauber abdecken; keine aufwendige Wundbehandlung, keine Salben oder farbigen Mittel (erschweren die Beurteilung).');
+    deb.punkte.push('Im Zentrum: Wundreinigung und Débridement, z. B. Dusch-Débridement in Analgosedierung, mit Beurteilung der Tiefe.');
+  } else {
+    deb.titel = vk == null ? 'Wundversorgung je nach Befund' : 'Wundreinigung in der weiterbehandelnden Klinik oder Praxis';
+    deb.punkte.push('Wundreinigung, Blasenmanagement und Verband nach lokalem Standard.');
+  }
+  if (tief) deb.punkte.push('Hinweise auf tiefe Anteile (Grad 2b/3): frühes Débridement (operativ oder enzymatisch) im Zentrum prüfen lassen.');
+  if (r.zirkulaer === 'ja') deb.punkte.push('Zirkuläre tiefe Verbrennung: Durchblutung, Atmung und Kompartmentdruck überwachen; Escharotomie im Zentrum prüfen.');
+
+  // --- Präklinische Maßnahmen ---
+  const pk = [
+    'Eigenschutz; Hitzequelle stoppen, brennende oder heiße Kleidung und Schmuck entfernen (nicht festklebende Kleidung).',
+    'Untersuchung nach ABCDE; Atemweg früh und wiederholt beurteilen [Leitlinie 044-001, Kapitel 8].',
+    vk != null && vk >= C.kuehlenBisVkof ? 'Nicht großflächig kühlen: Unterkühlung vermeiden, aktiv wärmen (Decke, warmer Rettungswagen).'
+      : 'Nur kleine Flächen kurz mit lauwarmem Wasser kühlen, bis der Schmerz nachlässt; Unterkühlung vermeiden.',
+    'Wunden steril bzw. sauber und nicht verklebend abdecken (z. B. Metallinetuch); keine Salben.',
+    'Schmerztherapie [Leitlinie 044-001, Kapitel 11.5].',
+  ];
+  if (vol.status === 'ja' || vol.status === 'pruefen') pk.push('Venösen (ggf. intraossären) Zugang legen, möglichst durch nicht verbrannte Haut; Volumen wie oben.');
+  if (inhal) pk.push('Inhalationstrauma: Sauerstoff hochdosiert (auch wegen möglicher CO-Vergiftung), Atemweg engmaschig überwachen; frühe Atemwegssicherung durch Erfahrene erwägen.');
+  if (r.mechanismus === 'Chemie (Verätzung)') pk.push('Verätzung: sofort und lange mit viel Wasser spülen, Stoff feststellen und mitteilen.');
+  if (strom) pk.push('Strom/Blitz: EKG-Monitoring; Ein- und Austrittsstellen suchen (innere Schäden oft größer als sichtbar).');
+  if (r.zirkulaer === 'ja') pk.push('Zirkuläre Verbrennung: Durchblutung, Motorik und Sensibilität distal kontrollieren; Atmung bei Rumpf/Hals beobachten.');
+  if (kind) pk.push('Kinder: besonders auf Wärmeerhalt achten; Kinderzentrum für Schwerbrandverletzte bevorzugen.');
+  pk.push('Dokumentieren: Unfallzeit, Mechanismus, VKOF, gegebene Volumenmenge und Medikamente.');
+
+  return { kind, d, vk, absi, zentrum, its, vol, deb, pk };
+}
+
+function cdssHTML(c) {
+  const kachel = (status, kopf, titel, inhalt) => `
+    <div class="cdss-kachel st-${status}">
+      <div class="cdss-kopf">${esc(kopf)}</div>
+      <div class="cdss-titel">${esc(titel)}</div>
+      ${inhalt}
+    </div>`;
+  const liste = (a, kl = '') => a.length ? `<ul class="${kl}">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const d = c.d;
+  // VKOF-Zusammenfassung
+  let vkofBlock;
+  if (d.haupt) {
+    const andere = [];
+    if (!d.haupt.foto && d.foto) andere.push(`Foto-Hochrechnung zum Vergleich: etwa ${pz(d.foto.vkof23)}${d.foto.spanne23 ? ` (Spanne ${pz(d.foto.spanne23[0])} bis ${pz(d.foto.spanne23[1])})` : ''}, ${zustand.mappingBestaetigt ? 'ärztlich bestätigt' : 'nicht bestätigt'}`);
+    if (d.klinisch.regionen != null && d.klinisch.hand != null) andere.push(`Handflächenregel: etwa ${pz(d.klinisch.hand)}`);
+    vkofBlock = `
+      <div class="vkof-gross"><span class="vkof-zahl">${pz(d.haupt.wert)}</span><span class="vkof-text">verbrannte Körperoberfläche (Grad 2–3)</span></div>
+      <p class="klein" style="margin:4px 0 0">Grundlage: ${esc(d.haupt.quelle)}${d.haupt.spanne ? ` · Spanne ${pz(d.haupt.spanne[0])} bis ${pz(d.haupt.spanne[1])}` : ''}</p>
+      <p style="margin:6px 0 0">Davon drittgradig: <strong>${d.g3 != null ? 'etwa ' + pz(d.g3) : 'nicht angegeben'}</strong>${d.g3quelle ? ` <span class="klein">(${esc(d.g3quelle)})</span>` : ''}${d.g3 == null && d.klinikTief ? ' <span class="klein">– klinische Zeichen sprechen für vollschichtige Anteile</span>' : ''}</p>
+      ${andere.length ? `<p class="klein" style="margin:4px 0 0">${andere.map(esc).join('<br>')}</p>` : ''}`;
+  } else {
+    vkofBlock = '<div class="vkof-gross"><span class="vkof-zahl">?</span><span class="vkof-text">VKOF nicht angegeben – bitte in Schritt 2 schätzen. Ohne VKOF sind die Empfehlungen unvollständig.</span></div>';
+  }
+  // ABSI
+  const a = c.absi, bO = absiBand(a.mod.lo), bH = absiBand(a.mod.hi);
+  const wertText = (x) => x.lo === x.hi ? String(x.lo) : `${x.lo}–${x.hi}`;
+  const absiBlock = `
+    <table class="absi">
+      <tbody>${a.zeilen.map((z) => `<tr><td>${esc(z.name)}</td><td>${esc(z.text)}</td><td class="pkt">${z.a === z.b ? z.a : z.a + '–' + z.b}${z.mod ? `<br><span class="klein">${esc(z.mod)}</span>` : ''}</td></tr>`).join('')}</tbody>
+    </table>
+    <p style="margin:8px 0 0"><strong>Modifizierter ABSI: ${wertText(a.mod)} Punkte</strong> · Bedrohung ${esc(bO[1])}${bO !== bH ? ' bis ' + esc(bH[1]) : ''}, geschätzte Überlebenswahrscheinlichkeit ${esc(bO[2])}${bO !== bH ? ' bis ' + esc(bH[2]) : ''}</p>
+    <p class="klein" style="margin:2px 0 0">Original-ABSI nach Tobiasen (1982): ${wertText(a.orig)} Punkte.${a.fehlt.length ? ' Fehlende Angaben (daher Spanne): ' + esc(a.fehlt.join(', ')) + '.' : ''}</p>
+    <p class="klein" style="margin:2px 0 0">Modifikation (Entwurf): Punkt für vollschichtige Verbrennung erst ab ${VORGABEN.cdss.absi.vollschichtAbVkof} % VKOF (nach Daten aus Heidelberg). Bevölkerungsstatistik, keine Vorhersage für den Einzelfall; nicht zur Therapiebegrenzung verwenden.</p>`;
+
+  const z = c.zentrum;
+  return `
+    <section class="cdss">
+      <div class="cdss-band">Entscheidungsunterstützung · ENTWURF nach AWMF-Leitlinien 044-001 (Erwachsene) und 006-128 (Kinder) · vom Medizin-Team zu prüfen · ersetzt keine ärztliche Entscheidung</div>
+      ${vkofBlock}
+      ${c.kind ? '<p class="klein" style="margin:6px 0 0">Kind (unter 16 Jahren): Es gelten die Schwellen der Kinder-Leitlinie.</p>' : ''}
+      <div class="cdss-raster">
+        ${kachel(z.status, 'Verbrennungszentrum', z.titel,
+          (z.ja.length ? '<strong>Erfüllte Kriterien:</strong>' + liste(z.ja) : '')
+          + (z.pruefen.length ? '<strong>Prüfen:</strong>' + liste(z.pruefen) : '')
+          + (z.zeit.length ? '<strong>Wann und wie:</strong>' + liste(z.zeit) : '')
+          + (z.offen.length ? `<p class="klein">Noch offen bzw. unklar: ${esc(z.offen.join(', '))}</p>` : ''))}
+        ${kachel(c.its.status, 'Intensivstation', c.its.titel,
+          liste(c.its.gruende) + '<p class="klein">Schwellen für die Intensivstation sind PLATZHALTER (keine Leitlinienzahl gefunden).</p>')}
+        ${kachel(c.vol.status, 'Volumentherapie', c.vol.titel,
+          liste(c.vol.punkte) + `<p class="klein">Ab ${VORGABEN.cdss.volumen.abVkof[c.kind ? 'kind' : 'erw']} % VKOF: PLATZHALTER (keine Leitlinienzahl gefunden).</p>`)}
+        ${kachel(z.status === 'ja' ? 'ja' : 'info', 'Débridement / Dusch-Débridement', c.deb.titel, liste(c.deb.punkte))}
+      </div>
+      <h3>Präklinische Maßnahmen · auf jeden Fall</h3>
+      <ol class="cdss-check">${c.pk.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+      <h3>Modifizierter ABSI (Abbreviated Burn Severity Index)</h3>
+      ${absiBlock}
+    </section>`;
+}
+
+/* ================================================================
    Bericht
    ================================================================ */
 function zeigeBericht() {
@@ -1442,19 +1770,22 @@ function zeigeBericht() {
       <span class="klein">Erstellt: ${new Date().toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</span>
     </div>
     ${zustand.befundIstBeispiel ? '<span class="beispiel-marke">ENTHÄLT BEISPIELDATEN · Tiefenprofil nicht aus dem Foto berechnet</span>' : ''}
-    ${b ? '<ul class="aussagen" style="margin-top:10px">' + aussagenFuer(b).map((s) => `<li>${esc(s)}</li>`).join('') + '</ul>' : ''}
+    ${cdssHTML(cdssAuswerten())}
     <h3>Patient</h3>
     <dl>
       <dt>Alter</dt><dd>${esc(p.alter ? p.alter + ' Jahre' : 'nicht angegeben')}</dd>
       <dt>Geschlecht</dt><dd>${esc(p.geschlecht || 'nicht angegeben')}</dd>
+      <dt>Gewicht</dt><dd>${esc(p.gewicht ? p.gewicht + ' kg' : 'nicht angegeben')}</dd>
       <dt>Unfallzeitpunkt</dt><dd>${esc(zeit)}</dd>
+      ${RISIKO.map((x) => `<dt>${esc(x.name.split(' (')[0])}</dt><dd>${esc(zustand.risiko[x.id] || 'nicht angegeben')}</dd>`).join('')}
     </dl>
     <h3>Körperregion(en)</h3>
     <p style="margin:0">${esc(regionenText().join(', ') || 'nicht angegeben')}</p>
     <h3>Verbrannte Körperoberfläche (VKOF, Grad 2–3) · Schätzung</h3>
     <p style="margin:0">${(() => { const t = vkofText(vkofBerechnen()); const v = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null; if (v) t.push('aus dem Foto (' + REGIONEN[v.region] + ', ' + (v.faktor < 1 ? 'eine Seite' : 'ganze Region') + '; ' + (zustand.mappingBestaetigt ? 'ärztlich bestätigte Markierung' : 'NICHT bestätigter Vorschlag der App') + '): alle markierten Areale etwa ' + prozentText((v.vkof23 + v.kof1) / 100, 1) + ', davon Grad 2–3 (VKOF) etwa ' + prozentText(v.vkof23 / 100, 1) + ', Grad 1 etwa ' + prozentText(v.kof1 / 100, 1)); return t.length ? t.map(esc).join('<br>') : 'nicht angegeben'; })()}</p>
     <p class="klein" style="margin:4px 0 0">${VORGABEN.vkof.hinweise.map(esc).join(' ')}</p>
-    <h3>Foto</h3>
+    <h3 class="abschnitt-foto">Fotoauswertung (ergänzend)</h3>
+    ${b ? '<ul class="aussagen" style="margin-top:10px">' + aussagenFuer(b).map((s) => `<li>${esc(s)}</li>`).join('') + '</ul>' : ''}
     ${zustand.foto ? `<img class="bericht-foto" src="${zustand.foto}" alt="Aufgenommenes Foto">` : ''}
     <p class="klein">Bildprüfung: ${esc(pruefText)}</p>
     ${zustand.mapping && !zustand.befundIstBeispiel && b && b.beurteilbar ? mappingKarteHTML(zustand.mapping, false) : ''}
@@ -1477,7 +1808,8 @@ $('btn-neustart').addEventListener('click', () => {
   }
   delete k.dataset.scharf; k.textContent = k.dataset.alt;
   zustand = neuerZustand();
-  $('alter').value = ''; $('unfallzeit').value = ''; $('vkof-hand').value = ''; zeigeSeitUnfall();
+  $('alter').value = ''; $('unfallzeit').value = ''; $('vkof-hand').value = ''; $('vkof-grad3').value = ''; $('gewicht').value = ''; zeigeSeitUnfall();
+  document.querySelectorAll('#risiko-felder input').forEach((i) => { i.checked = false; });
   document.querySelectorAll('#geschlecht input').forEach((i) => { i.checked = false; });
   $('klinik-form').reset(); zeigeKlinik();
   $('datei').value = ''; $('foto-bereich').classList.add('versteckt'); $('btn-foto').textContent = 'Wunde fotografieren / Bild wählen';

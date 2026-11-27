@@ -59,7 +59,25 @@ Quellen: NHS North Bristol, Burns Assessment · ACI NSW, Recognising burn depths
 
 **Abbildungen aus der Literatur:** Fotos aus Fachartikeln und Leitlinien sind urheberrechtlich geschützt und wurden nicht verwendet. Grundlage für die Bildauswertung sind die frei lizenzierten Testbilder (`daten/testbilder/referenz.csv`) und die Markierungen des Teams.
 
-**Bewusst nicht in der App:** Verlegungskriterien in ein Zentrum für Schwerbrandverletzte und Formeln für die Flüssigkeitsgabe. Das wären Therapie- bzw. Behandlungsentscheidungen (siehe `spec.md`, Abschnitt 4).
+**Inzwischen in der App:** Verlegungskriterien und Volumentherapie sind seit 27.11.2026 auf Anweisung der Teamleitung als Entscheidungsunterstützung im Bericht enthalten (Abschnitt 7, `spec.md` Abschnitt 3i).
+
+## 7. Entscheidungsunterstützung (Zentrum, Intensivstation, Volumen, Präklinik, ABSI)
+Recherche vom 27.11.2026. Die Leitlinien-PDFs konnten nicht im Volltext gelesen werden; die Werte stammen aus Inhaltsverzeichnissen, Zusammenfassungen und Sekundärquellen. **Vor dem Einsatz gegen den Originaltext prüfen.**
+- **Verlegung ins Zentrum** (AWMF 044-001, Update 2025, Zusammenfassung foamio; Sekundärquellen DocCheck, Thieme): Grad 2 ≥ 15 % VKOF, Grad 3 ≥ 10 %; Kinder Grad 2 ≥ 10 %, Grad 3 ≥ 5 %; Gesicht/Hals, Hände, Füße, Anogenitalregion, Achsel, große Gelenke; zirkuläre Verbrennungen; Strom einschließlich Blitz; Verätzungen; Inhalationstrauma; relevante Begleitverletzungen/-erkrankungen. Verlegung abhängig von Zustand, Strecke und Transportrisiko; Erstversorgung im regionalen Traumazentrum mit Sekundärverlegung möglich. Einzelne Quellen schreiben „>“ statt „≥“.
+- **Volumen präklinisch, Erwachsene** (AWMF 044-001, 2021 und Update 2025): 1000 ml in den ersten 2 h, balancierte kristalloide Vollelektrolytlösung, vorgewärmt; präklinisch keine Formeln (Parkland/Baxter); Formeln nur bei Verzögerung oder Erstversorgung außerhalb eines Zentrums; Noradrenalin bei anhaltender Hypotonie trotz Volumen.
+- **Volumen Kinder:** etwa 10 ml/kg KG (rd-factsheets, Sekundärquelle). Schweizer Übersicht: unter 10 % VKOF und kurzem Transport kann auf den Zugang verzichtet werden. Wert in AWMF 006-128 prüfen.
+- **Ab welcher VKOF Volumen:** keine Leitlinienzahl gefunden; Sekundärquelle: Volumenmangelschock ab etwa 10 % möglich → PLATZHALTER 10 %.
+- **Präklinik** (AWMF 044-001 Kapitel 8 ABCDE, Kapitel 11.5 Analgesie; ältere S1-Leitlinie; Pharmazeutische Zeitung): kleine Flächen mit (lauwarmem) Wasser kühlen bis zur Schmerzlinderung, bei größeren Flächen Unterkühlung vermeiden; sterile Abdeckung.
+- **Intensivstation:** keine Kriterien mit Zahlen gefunden → alle Schwellen PLATZHALTER.
+- **ABSI** (Tobiasen 1982; Tabellen in PMC9302604 und Kaisheva et al.): Punkte für Geschlecht, Alter, Inhalationstrauma, vollschichtige Verbrennung, VKOF; Überlebensbänder 2–3 ≥ 99 %, 4–5 98 %, 6–7 80–90 %, 8–9 50–70 %, 10–11 20–40 %, ≥ 12 ≤ 10 %. Validierung: höchste AUC unter verglichenen Scores (PMC5446902).
+- **Modifizierter ABSI:** Hamburger Dissertation zum modifizierten ABSI (Inhalt der Änderung nicht einsehbar); Heidelberger Studie: unter 20 % VKOF ändert der Vollschicht-Punkt die Prognose nicht. Die App nutzt diese Variante als ENTWURF – Team muss die gemeinte Definition festlegen.
+
+## 6b. Offene Punkte zur Entscheidungsunterstützung
+1. Alle Werte in `VORGABEN.cdss` gegen AWMF 044-001 (Version 8.0) und 006-128 (Version 3.0) im Volltext prüfen, insbesondere „≥“ oder „>“.
+2. Intensivstation-Kriterien, Volumen-Startschwelle, Kühlgrenze und Grenzbereich (70 %) festlegen (derzeit PLATZHALTER).
+3. Kinder-Volumen (10 ml/kg – pro Stunde oder gesamt?) aus 006-128 übernehmen.
+4. Welche Variante ist mit „modifizierter ABSI“ gemeint?
+5. „Depredemordusche“ = Dusch-Débridement? Bestätigen.
 
 ## 6. Offene Punkte für das Medizin-Team
 1. Zeichen in `spec.md` Abschnitt 2 gegen die Originalquellen und AWMF-Leitlinie Kapitel 7.3 prüfen.
@@ -95,3 +113,15 @@ Quellen: NHS North Bristol, Burns Assessment · ACI NSW, Recognising burn depths
 - Handfläche als Anteil der Körperoberfläche (Indian J Plast Surg 2010): https://thieme-connect.de/products/ejournals/abstract/10.1055/s-0039-1699403?lang=en
 - 3D-App zur VKOF (Burns & Trauma 2018): https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5828346/
 - App-Studie an Puppen (2023, PubMed 36639224): https://www.pubmed.gov/36639224/
+- AWMF 044-001, Fassung 2021 (Volumen präklinisch): https://register.awmf.org/assets/guidelines/044-001l_S2k_Behandlung-thermischer-Verletzungen-des-Erwachsenen_2021-07.pdf
+- foamio, Zusammenfassung Leitlinie Erwachsene Update 2025: https://foamio.org/leitlinie-behandlung-thermischer-verletzungen-des-erwachsenen-der-dgv-update-2025/
+- DGV, Leitlinienübersicht: https://verbrennungsmedizin.de/leitlinien-verletzungen
+- rd-factsheets, Verbrennungstrauma (Sekundärquelle): https://rd-factsheets.de/fs/thermischer-schaden-verbrennungstrauma/
+- DocCheck Flexikon, Verbrennungszentrum (Sekundärquelle): https://flexikon.doccheck.com/de/Verbrennungszentrum
+- Schweizer Übersicht Verbrennungen bei Kindern (rosenfluh): https://rosenfluh.ch/?p=51110
+- S1-Leitlinie Verbrennung (2010, veraltet; Kühlung): https://www.dgpraec.de/wp-content/uploads/2018/03/S1_Leitlinie_Verbrennung.pdf
+- ABSI-Tabelle und Mortalität (Cureus, PMC9302604): https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9302604/
+- ABSI-Überlebensbänder (Kaisheva et al.): https://core.ac.uk/download/389004088.pdf
+- ABSI-Validierung (PMC5446902): https://pmc.ncbi.nlm.nih.gov/articles/PMC5446902
+- Modifizierter ABSI, Dissertation Universität Hamburg: https://ediss.sub.uni-hamburg.de/bitstream/ediss/10791/1/dissertation.pdf
+- Prognostische Relevanz vollschichtiger Verbrennungen im ABSI (Heidelberg): https://heibib.ub.uni-heidelberg.de/search/Record/1919808469

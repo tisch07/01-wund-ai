@@ -243,9 +243,24 @@ Die automatische Markierung ist ein **Vorschlag**. In Screen 5 prüft und korrig
 - Anzeige und Bericht nennen die Grundlage wortgetreu: „ärztlich geprüfte und bestätigte Markierung“ bzw. „Vorschlag der App – bitte oben prüfen, korrigieren und bestätigen“; im Bericht „Markierung nicht ärztlich bestätigt (Vorschlag der App).“
 - Foto und Korrekturen werden **nicht gespeichert** (Projektregel). Korrekturen fließen deshalb nicht automatisch ins Lernen ein; dafür gibt es das Markier-Werkzeug mit Testbildern.
 
+## 3i. Entscheidungsunterstützung im Bericht (Clinical Decision Support, ENTWURF)
+**Auf ausdrückliche Anweisung der Teamleitung (27.11.2026)** zeigt der Bericht jetzt ganz oben Empfehlungen nach den AWMF-Leitlinien. Das ersetzt die frühere Regel „keine Therapieempfehlung“ (Abschnitt 4). Alle Zahlen und Texte stehen in `public/index.html` → `VORGABEN.cdss` mit Quellenkürzeln: [LL-E] = AWMF 044-001 Erwachsene (Version 8.0, Update 2025), [LL-K] = AWMF 006-128 Kinder (Version 3.0, 2024), [SEK] = Sekundärquelle, PLATZHALTER = keine Leitlinienzahl gefunden. **Vom Medizin-Team gegen den Originaltext zu prüfen.** Quellen: `LITERATUR.md` Abschnitt 7.
+
+Reihenfolge im Bericht:
+1. **VKOF groß** (Grad 2–3). Grundlage: klinische Schätzung nach Lund und Browder, sonst Handflächenregel, sonst Hochrechnung aus dem Foto (mit Hinweis, ob die Markierung ärztlich bestätigt ist). Dazu der drittgradige Anteil (neues Feld in Schritt 2).
+2. **Verbrennungszentrum:** Kriterien Grad 2 ≥ 15 % / Grad 3 ≥ 10 % VKOF (Kinder unter 16 Jahren: ≥ 10 % / ≥ 5 %); Gesicht/Hals, Hände, Füße, Anogenitalregion, große Gelenke/Achsel; zirkuläre Verbrennung; Strom einschließlich Blitz; Verätzung; Inhalationstrauma (auch Verdacht); Begleitverletzungen oder relevante Vorerkrankungen. Ohne Aufteilung Grad 2/3 gilt die Gesamt-VKOF ab der Grad-2-Schwelle als erfüllt (vorsichtig). Ab 70 % der Schwelle: „Grenzfall, Rücksprache“ (PLATZHALTER). Zeitpunkt: abhängig von Zustand, Strecke und Transportrisiko; primär ins Zentrum oder Erstversorgung im Traumazentrum mit Sekundärverlegung [LL-E].
+3. **Intensivstation:** Inhalationstrauma oder Verdacht, gestörtes ABCD, Strom/Blitz (Monitoring), VKOF ≥ 20 % (Kinder ≥ 10 %), modifizierter ABSI ≥ 6. **Alle Schwellen PLATZHALTER.**
+4. **Volumentherapie:** ab 10 % VKOF (PLATZHALTER; [SEK]: Schock ab etwa 10 % möglich). Erwachsene 1000 ml balancierte, vorgewärmte Vollelektrolytlösung in den ersten 2 h, präklinisch keine Formeln, Noradrenalin bei anhaltender Hypotonie trotz Volumen [LL-E]. Kinder etwa 10 ml/kg KG [SEK]. Parkland nur als Orientierung für die Klinik bei Verzögerung oder Versorgung außerhalb eines Zentrums [LL-E].
+5. **Débridement / Dusch-Débridement:** bei Zentrumsindikation vor Verlegung nur abdecken, im Zentrum Wundreinigung und Débridement (z. B. Dusch-Débridement in Analgosedierung); bei Hinweisen auf Grad 2b/3 frühes operatives oder enzymatisches Débridement prüfen. („Depredemordusche“ aus der Anweisung so verstanden – bitte bestätigen.)
+6. **Präklinische Maßnahmen:** Eigenschutz, Hitzequelle stoppen; ABCDE [LL-E Kap. 8]; nur kleine Flächen kurz lauwarm kühlen, ab 10 % VKOF (PLATZHALTER) nicht großflächig kühlen, Wärmeerhalt; sauber abdecken, keine Salben; Analgesie [LL-E Kap. 11.5]; Zugang bei Volumenbedarf; je nach Angabe Sauerstoff/Atemweg (Inhalation), Spülen (Verätzung), EKG (Strom), Durchblutungskontrolle (zirkulär), Wärmeerhalt (Kinder); Dokumentation.
+7. **Modifizierter ABSI:** Original nach Tobiasen 1982 (weiblich 1; Alter 0–20 = 1 … 81–100 = 5; Inhalationstrauma 1; vollschichtig 1; VKOF je angefangene 10 % = 1 Punkt, höchstens 10). Modifikation (ENTWURF): Punkt „vollschichtig“ erst ab 20 % VKOF (Heidelberger Daten). Eine verbindliche Definition des „modifizierten ABSI“ wurde nicht gefunden – das Team muss festlegen, welche Variante gemeint ist. Fehlende Angaben ergeben eine Spanne.
+
+Neue Eingaben: Schritt 1 Gewicht, Mechanismus, Inhalationstrauma, zirkulär, große Gelenke/Achsel, Begleitverletzungen/Vorerkrankungen, gestörtes ABCD; Schritt 2 drittgradiger Anteil in % KOF.
+
 ## 4. Was die App nie tut
-- Keine Therapieempfehlung, keine Medikamente
-- Keine eindeutige Diagnose, keine Ampel oder Risikostufe
+- ~~Keine Therapieempfehlung~~ → ersetzt durch Abschnitt 3i (Entwurf, auf Anweisung). Keine Medikamentendosierungen außer den Volumenangaben der Leitlinie.
+- Keine eindeutige Diagnose, keine Ampel für die Verbrennungstiefe
+- Der ABSI wird nie zur Therapiebegrenzung verwendet (Bevölkerungsstatistik).
 - _weitere Punkte ergänzen_
 
 ## 5. Im Zweifel die sichere Seite
