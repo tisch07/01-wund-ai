@@ -109,9 +109,12 @@ Die Angaben werden mit dem Foto verrechnet, Regel siehe Abschnitt 3c.
 | Imponiert drittgradig (Grad 3) | sehr dunkle (braune bis schwarze, verkohlte) Fläche | drittgradig imponierend |
 
 **Verfahren**
-1. Als Bezug dient die mittlere Hautfarbe des Bildrands (äußere 8 %). Das Foto soll deshalb ringsum etwas gesunde Haut zeigen.
-2. Jeder Pixel wird im Farbraum CIELAB mit dem Bezug verglichen (Helligkeit L, Rot-Grün a, Gelb-Blau b). Pixel mit deutlichem Farbabstand gelten als verändert.
-3. Einteilung der veränderten Pixel nach Helligkeit, Rotanteil und Glanz (Schwellen in `MAPPING.schwellen`). Danach werden Einzelpixel geglättet und sehr kleine Flächen entfernt.
+1. Zuerst werden hautähnliche Pixel bestimmt (Farbton zwischen Rot und Gelb, nicht zu dunkel). Hintergrund wie dunkle Flächen, graue Wände oder Stoff zählt nicht dazu.
+2. Als Bezug „gesunde Haut“ dienen die weniger roten (unterste 40 % im Rotanteil) und eher hellen hautähnlichen Pixel. Nur wenn kaum Haut erkannt wird, dient der Bildrand als Bezug.
+3. Jeder Pixel wird im Farbraum CIELAB mit dem Bezug verglichen (Helligkeit L, Rot-Grün a, Gelb-Blau b). Pixel mit deutlichem Farbabstand gelten als verändert.
+4. Glanzpunkte (Hinweis auf Blasen) sind kleine Stellen, die heller **und** farbloser als ihre direkte Umgebung sind und nicht an dunklem Hintergrund liegen. Von den Glanzpunkten aus wächst die Blasenfläche über Pixel, deren Farbton dem der Blasendecke entspricht (gemessen dicht an den Glanzpunkten, abgegrenzt gegen den Farbton der Umgebung), höchstens bis zum 2,5-fachen Suchradius. Unterscheidet sich der Farbton nicht (unter 2°), wird ersatzweise ein Kreis um die Glanzpunkte markiert. Die Fläche wird als „Grad 2, Blasen“ markiert.
+5. Einteilung der übrigen Pixel (Schwellen in `MAPPING.schwellen`): **Rötung** wird am Farbton gemessen (mindestens 10° röter als gesunde Haut und deutlich höherer Rotanteil), nicht an der Helligkeit. So werden Schatten nicht als Rötung markiert. **Weißlich** = heller und blasser als gesunde Haut. **Drittgradig** = sehr dunkel. Danach werden Einzelpixel geglättet und sehr kleine Flächen entfernt.
+6. Dunkle oder weißliche Flächen, die den Bildrand berühren, gelten als Hintergrund und werden nicht markiert. Die Wunde muss deshalb vollständig im Bild sein (wird in Screen 3 bestätigt).
 4. Die Anteile je Markierung beziehen sich auf die markierte Fläche, nicht auf die Körperoberfläche.
 
 **Wortgetreue Aussagen zum Mapping**
