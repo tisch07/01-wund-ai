@@ -3,7 +3,7 @@
 ## Im Repo
 | Ordner | Inhalt | Herkunft und Lizenz |
 |---|---|---|
-| `testbilder/` | Rund 35 Fotos von Verbrennungen und ähnlichen Hautschäden (Hand, Fuß, Schulter, Rücken, Unterarm), ohne Gesichter, Dateinamen ohne Hinweis auf den Grad | Wikimedia Commons. Lizenz je Bild verschieden (CC0, CC BY, CC BY-SA, gemeinfrei). |
+| `testbilder/` | 25 Fotos von Verbrennungen und ähnlichen Hautschäden (Hand, Fuß, Schulter, Rücken, Unterarm), ohne Gesichter, Dateinamen ohne Hinweis auf den Grad | Wikimedia Commons. Lizenz je Bild verschieden (CC0, CC BY, CC BY-SA, gemeinfrei). |
 | `testbilder/referenz.csv` | Je Bild: Grad laut Beschreibung der Quelle, Ursache (thermisch, Sonnenbrand, chemisch, Strom, Reibung, Blitz), Originaltitel, Urheber, Lizenz, Link | automatisch aus den Angaben bei Wikimedia Commons erzeugt |
 | `kontrollbilder/gesund/` | 40 Fotos gesunder Füße und Unterschenkel | [Lower Limb and Feet Wound Image Dataset, Mendeley Data, doi:10.17632/hsj38fwnvr.3](https://doi.org/10.17632/hsj38fwnvr.3), CC BY 4.0 |
 | `kontrollbilder/andere_wunden/` | 60 Fotos chronischer Wunden an Bein und Fuß, also Wunden, die **keine** Verbrennungen sind | wie oben |

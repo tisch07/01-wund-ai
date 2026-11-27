@@ -2,17 +2,32 @@
 
 > Prototyp für den AKKI Hackathon 2026. Nur Testbilder, kein Medizinprodukt, kein Ersatz für ärztliche Beurteilung.
 
-**Bereich:** Stationär
+**Bereich:** Präklinisch und stationär
 
-**Idee:** Wundfoto hochladen, die KI schätzt den Verbrennungsgrad ein.
+**Idee:** Wundfoto hochladen, die KI zeigt ein Wahrscheinlichkeitsprofil der Verbrennungstiefe an. Keine feste Einschätzung, keine Diagnose.
+
+**Für wen:** Ärztinnen und Ärzte sowie Notfallsanitäterinnen und Notfallsanitäter. Langfristig vielleicht auch ambulant für nicht medizinisches Personal.
 
 ## Warum
 Die Einschätzung der Verbrennungstiefe hängt stark von der untersuchenden Person ab und ist für die Therapieentscheidung zeitkritisch.
 
 ## Was am Ende stehen soll
-- Foto einer Wunde hochladen oder aufnehmen
-- Grad-Einschätzung (1–3) mit kurzer Begründung
-- Ampel-Ausgabe und jederzeit sichtbarer Hinweis „Prototyp“
+Ablauf in 5 Screens plus Bericht (Details in `KONZEPT.md`):
+1. **Patientenassessment:** Alter, Geschlecht, Unfallzeitpunkt
+2. **Body Mapping:** betroffene Körperregion(en) auswählen, vor dem Foto
+3. **Image Acquisition:** standardisierte Fotografie mit Kameraführung, Prüfung von Bildschärfe, Belichtung und Vollständigkeit
+4. **Clinical Assessment:** klinische Befundmatrix zum Anklicken
+   - Wundgrund: rosig, marmoriert, weißlich, nekrotisch, unklar
+   - Blasenbildung: vorhanden, fehlend, unklar
+   - Rekapillarisierung: erhalten, verzögert, fehlend, unklar
+   - Sensibilität: erhalten, reduziert, aufgehoben, unklar
+   - Wundoberfläche: feucht, trocken, lederartig, unklar
+5. **Burn Depth Profiling:** anatomische Tiefenskala (Burn Depth Scale mit Hautquerschnitt), KI-generierte Segmentierungsmaske als topografische Tiefenkarte (Burn Depth Mapping), Wahrscheinlichkeitsprofil, diagnostischer Tiefenkorridor, sichtbare Unsicherheiten
+6. **Burn Assessment Report:** Zusammenfassung auf einer Seite
+
+Immer gilt: keine Ampel, keine feste Diagnose. Im Ergebnis stehen immer „Eine vollschichtige Schädigung kann nicht sicher ausgeschlossen werden.“ und „Eine klinische Mitbeurteilung ist erforderlich.“ Der Hinweis „Prototyp“ ist jederzeit sichtbar.
+
+**Gestaltung:** Farbkonzept „Clinical Blue“. **Zielplattform:** Flutter-App für iPhone, Android und iPad. Für den Hackathon: Web-Prototyp im Browser.
 
 **Erfolgskriterium:** Demo mit den vorhandenen Testbildern des Teams.
 
@@ -26,16 +41,21 @@ Die Einschätzung der Verbrennungstiefe hängt stark von der untersuchenden Pers
 | Datei | Wofür |
 |---|---|
 | `SPICKZETTEL.md` | Umsetzungsplan für 8 Stunden, Block für Block |
+| `KONZEPT.md` | App-Konzept: 5 Screens, Bericht, Farbkonzept, Technik, Umsetzungsstand |
+| `spec.md` | Medizinische Vorgaben: Burn Depth Scale, Pflichtsätze, was die App nie tut. Nur das Medizin-Team ändert sie. |
+| `server.js` | Kleiner Server, liefert die Seite aus. Start: `node --env-file=.env server.js` |
+| `public/index.html` | Die App: Foto-Upload, Vorschau, Befund mit Burn Depth Scale. Beispielbefunde unter `?demo=1` |
 | `CLAUDE.md`, `AGENTS.md` | Dieselben Regeln für den Coding-Agenten (Claude Code liest die erste, Codex die zweite Datei) |
 | `GITHUB_ANLEITUNG.md` | Eure Arbeit auf GitHub bringen, ohne Git-Kenntnisse |
 | `daten/QUELLEN.md` | Herkunft, Lizenz und Grenzen der Bilder. Bitte vor dem Testen lesen. |
-| `daten/testbilder/` | Rund 35 frei lizenzierte Fotos von Verbrennungen und ähnlichen Hautschäden mit `referenz.csv` |
+| `daten/testbilder/` | 25 frei lizenzierte Fotos von Verbrennungen und ähnlichen Hautschäden mit `referenz.csv` |
 | `daten/kontrollbilder/` | 100 Kontrollbilder: gesunde Haut und Wunden, die keine Verbrennungen sind |
 
 ## Stolpersteine
 - Wenig eigenes Bildmaterial verfügbar
 - Beleuchtung und Bildqualität beeinflussen das Ergebnis stark
 - Ein Foto zeigt nie die ganze Klinik (Rekapillarisierung, Sensibilität, Verlauf): Das gehört in die Limitationen
+- Verbrennungen und Verbrühungen sind dynamisch: Innerhalb von 24–72 Stunden kann es zu einer Nachtiefung kommen. Ein Foto ist nur eine Momentaufnahme, deshalb wird der Unfallzeitpunkt erfasst.
 
 ## Für Erfahrene
 - Freie Modellwahl: Claude Vision oder ein anderes Bildmodell
