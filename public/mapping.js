@@ -479,13 +479,29 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
       const istZweistufig = !!(modell && modell.art === 'zweistufig');
       const verbranntP = new Float32Array(sp.anzahl); // Anteil der Bäume, die "verbrannt" sagen
       let spanne = null;
+      let schutz4 = null; // Grad-3-Flächen aus der Literaturregel (werden nicht weggefiltert)
       if (istZweistufig) {
         // Stufe 1: verbrannt ja/nein (auf hohe Sensitivität eingestellt), Stufe 2: welche Klasse
         for (let k = 0; k < sp.anzahl; k++) verbranntP[k] = waldAnteil(modell.verbrannt, regionen.X[k], 1);
-        const kr = regionen.X.map((v, k) => (verbranntP[k] >= modell.schwelle ? Math.max(1, waldKlasse(modell.klassen, v)) : 0));
+        // Eigener Grad-3-Erkenner (drittgradig imponierend): hat Vorrang und erfasst Grad 3 auch dort,
+        // wo Stufe 1 unsicher ist (dunkler/weißlich-lederartiger Schorf wird sonst leicht verpasst)
+        const p3 = new Float32Array(sp.anzahl);
+        if (modell.drittgradig) for (let k = 0; k < sp.anzahl; k++) p3[k] = waldAnteil(modell.drittgradig, regionen.X[k], 1);
+        const istDritt = (k) => !!modell.drittgradig && p3[k] >= modell.schwelleDritt && verbranntP[k] >= (modell.mindestVerbranntDritt || 0);
+        const kr = regionen.X.map((v, k) => (istDritt(k) ? 4 : (verbranntP[k] >= modell.schwelle ? Math.max(1, waldKlasse(modell.klassen, v)) : 0)));
+        for (let i = 0; i < n; i++) if (istDritt(sp.lab[i]) && regionen.imKoerper[sp.lab[i]] >= 0.3) koerper[i] = 1;
+        // Literaturregel: sehr dunkle (braun-schwarze, verkohlte) Flächen, die überwiegend von Körper umgeben
+        // sind, imponieren drittgradig – unabhängig von Stufe 1. Dunkle Flächen am Körperrand ohne
+        // Hautumgebung (Kleidung, Möbel) zählen nicht.
+        // Nur eingeschaltet, wenn das Modell es vorsieht: in der Messung (27.11.2026) erzeugte die Regel mehr
+        // Fehlmarkierungen (Schatten, Haare) als zusätzliche Treffer.
+        const dunkelG3 = modell.dunkelRegel ? dunkleSchorfFlaechen(regelKl, koerper, w, h, modell.dunkelUmgebungKoerper || 0.6) : new Uint8Array(n);
+        for (let i = 0; i < n; i++) if (dunkelG3[i]) koerper[i] = 1;
+        schutz4 = dunkelG3;
         // Was das Modell sicher für verbrannt hält, gehört immer zum Körper (falls die Hautregeln es verpasst haben)
         const sicher = Math.max(modell.schwelle, modell.sicherKoerper || 0.6);
         for (let i = 0; i < n; i++) if (verbranntP[sp.lab[i]] >= sicher) koerper[i] = 1;
+        regionen.p3 = p3;
         // Spanne der verbrannten Fläche (Anteil am Körper) bei strenger und großzügiger Schwelle:
         // zeigt, wie sicher das Modell ist (enge Spanne = sicher)
         const spX = new Float64Array(sp.anzahl); let kpx = 0;
@@ -494,7 +510,9 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
         spanne = { niedrig: anteilBei(modell.spanneStreng || 0.8), hoch: anteilBei(modell.spanneWeit || 0.35) };
         for (let i = 0; i < n; i++) {
           const k = kr[sp.lab[i]];
-          kl[i] = k === 0 ? 0 : (modell.regelSonderklassen && regelKl[i] >= 2 ? regelKl[i] : k);
+          if (dunkelG3[i]) { kl[i] = 4; continue; }
+          // Grad 3 wird nicht durch die Farbregeln herabgestuft
+          kl[i] = k === 0 ? 0 : (k === 4 ? 4 : (modell.regelSonderklassen && regelKl[i] >= 2 ? regelKl[i] : k));
         }
       }
       if (istWald || (modell && !istZweistufig)) {
@@ -522,7 +540,7 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
       const nahWunde = new Uint8Array(n);
       for (let i = 0; i < n; i++) if (kl[i] >= 1 && kl[i] <= 3) nahWunde[i] = 1;
       const abstWunde = abstandZu(nahWunde, w, h, S.dunkelNaheWunde);
-      kl = flaechenFiltern(kl, w, h, (g, rand, wert, teile) => wert !== 4 || teile.some((i) => abstWunde[i] >= 0));
+      kl = flaechenFiltern(kl, w, h, (g, rand, wert, teile) => wert !== 4 || teile.some((i) => abstWunde[i] >= 0 || (schutz4 && schutz4[i])));
 
       const zaehler = [0, 0, 0, 0, 0];
       for (let i = 0; i < n; i++) zaehler[kl[i]]++;
@@ -620,6 +638,26 @@ function koerperAnteilJeRegion(sp, koerper) {
   for (let i = 0; i < koerper.length; i++) { z[sp.lab[i]]++; s[sp.lab[i]] += koerper[i]; }
   return Array.from(z, (v, k) => (v ? s[k] / v : 0));
 }
+// Dunkle Flächen (Regel-Klasse 4), deren Umgebung zu mindestens 'anteil' aus Körper besteht
+function dunkleSchorfFlaechen(regelKl, koerper, w, h, anteil) {
+  const n = w * h, aus = new Uint8Array(n), gesehen = new Uint8Array(n);
+  for (let s0 = 0; s0 < n; s0++) {
+    if (gesehen[s0] || regelKl[s0] !== 4) continue;
+    const teile = [], st = [s0]; gesehen[s0] = 1; let rk = 0, rn = 0;
+    while (st.length) {
+      const i = st.pop(); teile.push(i); const x = i % w, y = (i - x) / w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || xx >= w || yy < 0 || yy >= h) { rn++; continue; } // Bildrand zählt als "nicht Körper" (Hintergrund läuft aus dem Bild)
+        const j = yy * w + xx;
+        if (regelKl[j] === 4) { if (!gesehen[j]) { gesehen[j] = 1; st.push(j); } }
+        else { rn++; if (koerper[j]) rk++; }
+      }
+    }
+    if (teile.length >= n * 0.002 && rn && rk / rn >= anteil) for (const i of teile) aus[i] = 1;
+  }
+  return aus;
+}
+
 // Anteil der Bäume, die für eine bestimmte Klasse stimmen
 function waldAnteil(wald, v, klasse) {
   let s = 0; for (const baum of wald) if (baumKlasse(baum, v) === klasse) s++;

@@ -151,6 +151,13 @@
   .karte-tiefen svg { display: block; width: 100%; height: auto; border-radius: 8px; }
   .karte-tiefen.mapping img { display: block; width: 100%; height: auto; border-radius: 8px; }
   .karte-tiefen.mapping img.overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .karte-tiefen.mapping canvas.korr { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; border-radius: 8px; }
+  .korr-leiste { margin-top: 10px; padding: 10px; border: 1px solid var(--rand); border-radius: 10px; background: var(--akzent-hell); }
+  .korr-zeile { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .korr-knopf { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 10px; border: 2px solid var(--rand); background: #fff; border-radius: 8px; font: inherit; cursor: pointer; color: var(--text); }
+  .korr-knopf.aktiv { border-color: var(--akzent); background: #fff; font-weight: 700; box-shadow: inset 0 0 0 1px var(--akzent); }
+  .korr-knopf i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.25); display: inline-block; }
+  .bestaetigt { color: #0b5cad; font-weight: 700; }
   .legende-liste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; font-size: 0.9rem; }
   .legende-liste li { display: flex; gap: 10px; align-items: flex-start; }
   .legende-liste i { flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.2); }
@@ -205,6 +212,7 @@
 </style>
 </head>
 <body>
+<div id="falsch-geoeffnet" style="display:none;background:#fde8e8;color:#7a1010;padding:12px 16px;font-weight:600;text-align:center">Diese Seite wurde als Datei geöffnet und kann so keine Fotos auswerten. Bitte im Browser <a href="http://localhost:3000">http://localhost:3000</a> öffnen (Server starten mit: node --env-file=.env server.js).</div>
 
 <div class="prototyp-hinweis" role="note">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</div>
 
@@ -423,6 +431,9 @@ const VORGABEN = {
     'Verbrennungen und Verbrühungen sind dynamisch: Innerhalb von 24–72 Stunden kann es zu einer Nachtiefung kommen. Die Einschätzung gilt nur für den Zeitpunkt der Aufnahme.',
   ],
 
+  // Hinweis unter der Tiefenkarte (spec.md Abschnitt 3g): Grad 3 wird aus dem Foto oft nicht erkannt.
+  tiefeHinweis: 'Die Tiefeneinteilung aus dem Foto ist unsicher: Drittgradige Areale werden häufig nicht oder als Grad 1–2 markiert. Jede markierte und unmarkierte Fläche klinisch prüfen (Rekapillarisierung, Sensibilität, Konsistenz).',
+
   // VKOF-Schätzung (spec.md Abschnitt 3f, ENTWURF aus der Literatur, siehe LITERATUR.md Abschnitt 5).
   // Lund-und-Browder-Tabelle, Spalten: <1, 1–4, 5–9, 10–14, 15 Jahre, Erwachsene. Werte in % der Körperoberfläche.
   vkof: {
@@ -523,6 +534,10 @@ const BEISPIELE = [
    Zustand (nur im Speicher, wird nirgends gespeichert)
    ================================================================ */
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+// Als Datei geöffnet (Vorschau)? Dann fehlen Auswertung und Server: deutlich darauf hinweisen
+if (typeof analysiereBild === 'undefined' || location.protocol === 'file:' || location.protocol === 'data:') {
+  document.getElementById('falsch-geoeffnet').style.display = 'block';
+}
 const SCREENS = [
   { nr: 1, titel: 'Patient' },
   { nr: 2, titel: 'Region' },
@@ -536,7 +551,7 @@ function neuerZustand() {
   return {
     screen: 1, weitester: 1,
     patient: { alter: '', geschlecht: '', unfallzeit: '' },
-    regionen: new Set(), vkof: { anteil: {}, hand: '' }, fotoRegion: '', fotoSicht: {},
+    regionen: new Set(), vkof: { anteil: {}, hand: '' }, fotoRegion: '', fotoSicht: {}, mappingFehler: '', mappingOriginal: null, mappingKorrigiert: false, mappingBestaetigt: false,
     foto: null, pruefung: null, vollstaendig: false, trotzdem: false,
     klinik: {},
     befund: null, befundIstBeispiel: false, laeuft: false, fehler: '', mapping: null, mappingLaeuft: false,
@@ -755,7 +770,7 @@ $('datei').addEventListener('change', async (e) => {
     zustand.foto = dataUrl;
     zustand.pruefung = pruefeBild(canvas, original);
     zustand.vollstaendig = false; zustand.trotzdem = false;
-    zustand.befund = null; zustand.befundIstBeispiel = false; zustand.mapping = null; zustand.fehler = '';
+    zustand.befund = null; zustand.befundIstBeispiel = false; zustand.mapping = null; zustand.fehler = ''; zustand.mappingFehler = '';
     $('vollstaendig').checked = false; $('trotzdem').checked = false;
     $('foto-vorschau').src = dataUrl;
     $('foto-bereich').classList.remove('versteckt');
@@ -862,7 +877,7 @@ zeigeKlinik();
    ================================================================ */
 
 async function sorgeFuerMapping() {
-  if (!zustand.foto || zustand.mapping || zustand.mappingLaeuft) return;
+  if (!zustand.foto || zustand.mapping || zustand.mappingLaeuft || zustand.mappingFehler) return;
   const foto = zustand.foto;
   zustand.mappingLaeuft = true;
   try {
@@ -870,8 +885,16 @@ async function sorgeFuerMapping() {
     let m = null;
     if (KI_VERFUEGBAR) { try { m = await kiSegmentierung(await ladeBild(foto)); } catch { m = null; } }
     if (!m) m = await berechneMapping(foto);
-    if (zustand.foto === foto) zustand.mapping = m;
-  } catch { /* ohne Mapping weiter */ }
+    if (zustand.foto === foto) {
+      zustand.mapping = m;
+      // Vorschlag merken (für „Vorschlag wiederherstellen“); Korrekturstatus zurücksetzen
+      zustand.mappingOriginal = { k: m.klassen.slice(), b: m.koerper.slice() };
+      zustand.mappingKorrigiert = false; zustand.mappingBestaetigt = false; KORR.rueck = []; KORR.poly = [];
+    }
+  } catch (e) {
+    // Nicht endlos neu versuchen: Fehler merken und anzeigen
+    if (zustand.foto === foto) zustand.mappingFehler = (e && e.message) || 'Auswertung fehlgeschlagen';
+  }
   zustand.mappingLaeuft = false;
   if (zustand.screen === 5 && zustand.foto === foto) zeigeProfilScreen();
 }
@@ -882,18 +905,21 @@ function mappingKarteHTML(m, mitVkof = true) {
     `<li><i style="background:rgb(${k.farbe.join(',')})"></i><span>${esc(k.name)}${m.gefunden ? ` · <strong>${prozentText(f[i])}</strong>` : ''}</span></li>`).join('');
   const verfahren = m.quelle === 'ki'
     ? 'Markierung durch die KI (Claude), Ränder an die Farbgrenzen im Foto angelegt.'
-    : (MAPPING.modell ? 'Markierung durch ein aus den Team-Markierungen gelerntes Modell, auf möglichst vollständige Erfassung der Verbrennungsareale eingestellt.' : 'Farbbasierte Markierung aus Pixeln und Farbunterschieden zur gesunden Haut.');
+    : (MAPPING.modell ? 'Markierung durch ein aus den Team-Markierungen gelerntes Modell, eingestellt darauf, die Fläche weder zu über- noch zu unterschätzen. Am einzelnen Bild sind Fehler möglich: bitte prüfen.' : 'Farbbasierte Markierung aus Pixeln und Farbunterschieden zur gesunden Haut.');
   return `
     <h3>Burn Depth Mapping · Tiefenkarte</h3>
     <p class="klein" style="margin:-4px 0 10px">${verfahren} Ausgewertet wird nur der Körper; abgedunkelte Bereiche sind Hintergrund und werden nicht bewertet. Vorschlag zur Orientierung, keine Messung.</p>
     <div class="karte-tiefen mapping">
       <img src="${zustand.foto}" alt="Foto mit Tiefenmarkierung">
-      ${m.koerperOverlay ? `<img class="overlay" src="${m.koerperOverlay}" alt="">` : ''}
-      ${m.gefunden ? `<img class="overlay" src="${m.overlay}" alt="">` : ''}
+      ${mitVkof
+        ? '<canvas id="korr-mal" class="korr" aria-label="Markierung, mit den Werkzeugen darunter korrigierbar"></canvas><canvas id="korr-hilfe" class="korr" style="pointer-events:none"></canvas>'
+        : `${m.koerperOverlay ? `<img class="overlay" src="${m.koerperOverlay}" alt="">` : ''}${m.gefunden ? `<img class="overlay" src="${m.overlay}" alt="">` : ''}`}
     </div>
+    ${mitVkof ? korrekturLeisteHTML() : `<p class="klein">${zustand.mappingBestaetigt ? 'Markierung ärztlich geprüft und bestätigt.' : 'Markierung nicht ärztlich bestätigt (Vorschlag der App).'}</p>`}
     ${m.gefunden ? '' : '<p class="meldung">Es wurden keine abgrenzbaren Veränderungen erkannt. Bitte Foto prüfen (Licht, Abstand, ganze Region im Bild).</p>'}
     <ul class="legende-liste">${legende}</ul>
     ${m.gefunden ? '<p class="klein">Prozentwerte = Anteil an der im Foto sichtbaren Körperfläche.</p>' : ''}
+    ${m.gefunden ? `<p class="meldung" style="margin-top:8px"><strong>${esc(VORGABEN.tiefeHinweis)}</strong></p>` : ''}
     ${mitVkof ? fotoVkofHTML(m) : ''}`;
 }
 const prozentText = (x, stellen = 0) => (Math.round(x * 100 * 10 ** stellen) / 10 ** stellen).toLocaleString('de-DE') + ' %';
@@ -932,6 +958,7 @@ function fotoVkofHTML(m) {
         <label><input type="radio" name="foto-sicht" value="ganz" ${v.sicht === 'ganz' ? 'checked' : ''}><span>die ganze Region</span></label>
       </div></div>
     <div class="info">
+      <span class="${zustand.mappingBestaetigt ? 'bestaetigt' : 'klein'}">Grundlage: ${zustand.mappingBestaetigt ? 'ärztlich geprüfte und bestätigte Markierung' : (zustand.mappingKorrigiert ? 'korrigierte Markierung, noch nicht bestätigt' : 'Vorschlag der App – bitte oben prüfen, korrigieren und bestätigen')}</span><br>
       <strong>Alle markierten Verbrennungsareale: etwa ${prozentText((v.vkof23 + v.kof1) / 100, 1)} der Körperoberfläche</strong>${v.spanneAlle ? ` <span class="klein">(Spanne je nach Sicherheit des Modells: ${prozentText(v.spanneAlle[0] / 100, 1)} bis ${prozentText(v.spanneAlle[1] / 100, 1)})</span>` : ''}
       <br>${prozentText(v.anteil1 + v.anteil23)} der sichtbaren Körperfläche × ${v.sichtbar.toLocaleString('de-DE')} % Körperoberfläche
       (${esc(REGIONEN[v.region])} = ${v.regionPct.toLocaleString('de-DE')} %${v.faktor < 1 ? ', davon sichtbar etwa die Hälfte' : ''})
@@ -941,6 +968,184 @@ function fotoVkofHTML(m) {
       <br><span class="klein">${VORGABEN.vkof.fotoHinweise.map(esc).join(' ')}</span>
     </div>`;
 }
+/* ---------- Ärztliche Korrektur der Markierung (Screen 5) ----------
+   Die App macht einen Vorschlag, die Ärztin / der Arzt korrigiert und bestätigt.
+   Flächen und VKOF werden aus der aktuellen (korrigierten) Markierung berechnet.
+   Foto und Korrekturen werden nicht gespeichert. */
+const KORR = { klasse: 1, art: 'pinsel', pinsel: 8, rueck: [], poly: [], polyMaus: null, malt: false, letzte: null, lab: null };
+const KORR_KLASSEN = [{ id: 0, name: 'Radierer (keine Verbrennung)', farbe: [255, 255, 255] }]
+  .concat(MAPPING.klassen.map((k, i) => ({ id: i + 1, name: k.name.split(':')[0], farbe: k.farbe })));
+
+function korrekturLeisteHTML() {
+  const klassen = KORR_KLASSEN.map((k) => `<button type="button" class="korr-knopf ${KORR.klasse === k.id ? 'aktiv' : ''}" data-korr-klasse="${k.id}"><i style="background:rgb(${k.farbe.join(',')})"></i>${esc(k.name)}</button>`).join('');
+  const arten = [['pinsel', 'Pinsel'], ['stab', 'Zauberstab (Fläche füllen)'], ['poly', 'Polygon (Punkte klicken, Doppelklick schließt)']]
+    .map(([a, t]) => `<button type="button" class="korr-knopf ${KORR.art === a ? 'aktiv' : ''}" data-korr-art="${a}">${t}</button>`).join('');
+  const status = zustand.mappingBestaetigt
+    ? '<span class="bestaetigt">✓ Markierung ärztlich geprüft und bestätigt. Flächen und VKOF beruhen auf dieser Markierung.</span>'
+    : (zustand.mappingKorrigiert ? 'Markierung korrigiert, noch nicht bestätigt.' : 'Vorschlag der App, noch nicht geprüft.');
+  return `
+    <div class="korr-leiste">
+      <strong>Markierung prüfen und korrigieren</strong>
+      <p class="klein" style="margin:2px 0 0">Klasse wählen, dann im Foto einzeichnen. Radierer = keine Verbrennung. Danach „Markierung bestätigen“.</p>
+      <div class="korr-zeile">${klassen}</div>
+      <div class="korr-zeile">${arten}
+        <label class="klein">Pinselgröße <input type="range" id="korr-pinsel" min="2" max="40" value="${KORR.pinsel}"></label></div>
+      <div class="korr-zeile">
+        <button type="button" class="btn zweit" data-korr-aktion="rueck">Rückgängig</button>
+        <button type="button" class="btn zweit" data-korr-aktion="vorschlag">Vorschlag wiederherstellen</button>
+        <button type="button" class="btn" data-korr-aktion="bestaetigen">Markierung bestätigen</button>
+      </div>
+      <p class="klein" id="korr-status" style="margin:6px 0 0">${status}</p>
+    </div>`;
+}
+
+// Kennzahlen nach einer Korrektur neu berechnen (Anteile, Fläche je Klasse, Overlays)
+function mappingNeuBerechnen(m) {
+  const n = m.klassen.length, z = [0, 0, 0, 0, 0];
+  let kpx = 0;
+  for (let i = 0; i < n; i++) { if (m.klassen[i]) m.koerper[i] = 1; z[m.klassen[i]]++; kpx += m.koerper[i]; }
+  const markiert = n - z[0];
+  m.gefunden = markiert > 0;
+  m.anteile = [1, 2, 3, 4].map((k) => (markiert ? z[k] / markiert : 0));
+  m.markiertAnteil = markiert / n;
+  m.koerperAnteil = kpx / n;
+  m.flaecheJeKlasse = [1, 2, 3, 4].map((k) => (kpx ? z[k] / kpx : 0));
+  m.spanne = null; // nach ärztlicher Korrektur gilt die Markierung selbst, keine Modell-Spanne
+  m.overlay = klassenBild(m.klassen, m.w, m.h, 140);
+  m.koerperOverlay = koerperBild(m.koerper, m.w, m.h);
+  // Profil ohne KI hängt an den Flächenanteilen: neu berechnen
+  if (zustand.befund && zustand.befund.quelle === 'lokal') lokaleAuswertung();
+}
+
+function zeichneKorrektur() {
+  const c = document.getElementById('korr-mal'), m = zustand.mapping; if (!c || !m) return;
+  const ctx = c.getContext('2d'), d = ctx.createImageData(m.w, m.h);
+  for (let i = 0; i < m.klassen.length; i++) {
+    if (!m.koerper[i]) { d.data[i * 4] = 19; d.data[i * 4 + 1] = 35; d.data[i * 4 + 2] = 58; d.data[i * 4 + 3] = 140; continue; }
+    if (!m.klassen[i]) continue;
+    const f = MAPPING.klassen[m.klassen[i] - 1].farbe;
+    d.data[i * 4] = f[0]; d.data[i * 4 + 1] = f[1]; d.data[i * 4 + 2] = f[2]; d.data[i * 4 + 3] = 150;
+  }
+  ctx.putImageData(d, 0, 0);
+}
+function zeichnePolyKorr() {
+  const c = document.getElementById('korr-hilfe'), m = zustand.mapping; if (!c || !m) return;
+  const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+  if (!KORR.poly.length) return;
+  const f = KORR_KLASSEN[KORR.klasse].farbe, s = Math.max(1, m.w / 360);
+  ctx.beginPath(); ctx.moveTo(KORR.poly[0].x, KORR.poly[0].y);
+  for (const p of KORR.poly.slice(1)) ctx.lineTo(p.x, p.y);
+  if (KORR.polyMaus) ctx.lineTo(KORR.polyMaus.x, KORR.polyMaus.y);
+  ctx.closePath(); ctx.fillStyle = `rgba(${f.join(',')},0.3)`; ctx.fill();
+  ctx.lineWidth = 2 * s; ctx.strokeStyle = '#083f78'; ctx.stroke();
+  KORR.poly.forEach((p, i) => { ctx.beginPath(); ctx.arc(p.x, p.y, (i ? 2 : 3.5) * s, 0, 7); ctx.fillStyle = i ? '#083f78' : '#fff'; ctx.fill(); ctx.stroke(); });
+}
+function korrekturStarten() {
+  const m = zustand.mapping, c = document.getElementById('korr-mal'), hlf = document.getElementById('korr-hilfe');
+  if (!m || !c) return;
+  c.width = hlf.width = m.w; c.height = hlf.height = m.h;
+  zeichneKorrektur(); zeichnePolyKorr();
+}
+function korrPunkt(e) {
+  const c = document.getElementById('korr-mal'), r = c.getBoundingClientRect(), m = zustand.mapping;
+  return { x: (e.clientX - r.left) / r.width * m.w, y: (e.clientY - r.top) / r.height * m.h };
+}
+function korrMerken() { const m = zustand.mapping; KORR.rueck.push({ k: m.klassen.slice(), b: m.koerper.slice() }); if (KORR.rueck.length > 30) KORR.rueck.shift(); }
+function korrGeaendert() { zustand.mappingKorrigiert = true; zustand.mappingBestaetigt = false; mappingNeuBerechnen(zustand.mapping); zeigeProfilScreen(); }
+function korrPinsel(x0, y0) {
+  const m = zustand.mapping, r = KORR.pinsel;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (dx * dx + dy * dy > r * r) continue;
+    const x = Math.round(x0 + dx), y = Math.round(y0 + dy);
+    if (x >= 0 && x < m.w && y >= 0 && y < m.h) m.klassen[y * m.w + x] = KORR.klasse;
+  }
+}
+function korrLab() {
+  const m = zustand.mapping;
+  if (KORR.lab && KORR.lab.foto === zustand.foto) return KORR.lab;
+  const img = document.querySelector('.karte-tiefen.mapping img');
+  const c = document.createElement('canvas'); c.width = m.w; c.height = m.h;
+  const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0, m.w, m.h);
+  const px = ctx.getImageData(0, 0, m.w, m.h).data, n = m.w * m.h;
+  const L = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const l = rgbZuLab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); L[i] = l[0]; A[i] = l[1]; B[i] = l[2]; }
+  KORR.lab = { foto: zustand.foto, L: weichzeichnen(L, m.w, m.h), A: weichzeichnen(A, m.w, m.h), B: weichzeichnen(B, m.w, m.h) };
+  return KORR.lab;
+}
+function korrStab(p) {
+  const m = zustand.mapping, { L, A, B } = korrLab(), w = m.w, h = m.h;
+  const s = Math.floor(p.y) * w + Math.floor(p.x), tol2 = 12 * 12;
+  const gesehen = new Uint8Array(w * h), q = [s]; gesehen[s] = 1;
+  while (q.length) {
+    const i = q.pop(); m.klassen[i] = KORR.klasse;
+    const x = i % w, y = (i - x) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + dx, yy = y + dy; if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
+      const j = yy * w + xx; if (gesehen[j]) continue;
+      if ((L[j] - L[s]) ** 2 + (A[j] - A[s]) ** 2 + (B[j] - B[s]) ** 2 <= tol2) { gesehen[j] = 1; q.push(j); }
+    }
+  }
+}
+function korrPolySchliessen() {
+  const m = zustand.mapping;
+  if (KORR.poly.length < 3) { KORR.poly = []; zeichnePolyKorr(); return; }
+  korrMerken();
+  const c = document.createElement('canvas'); c.width = m.w; c.height = m.h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.beginPath(); ctx.moveTo(KORR.poly[0].x, KORR.poly[0].y); for (const p of KORR.poly.slice(1)) ctx.lineTo(p.x, p.y);
+  ctx.closePath(); ctx.fill();
+  const d = ctx.getImageData(0, 0, m.w, m.h).data;
+  for (let i = 0; i < m.w * m.h; i++) if (d[i * 4 + 3] >= 128) m.klassen[i] = KORR.klasse;
+  KORR.poly = []; KORR.polyMaus = null;
+  korrGeaendert();
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-korr-klasse],[data-korr-art],[data-korr-aktion]'); if (!t || !zustand.mapping) return;
+  if (t.dataset.korrKlasse !== undefined) { KORR.klasse = Number(t.dataset.korrKlasse); zeigeProfilScreen(); return; }
+  if (t.dataset.korrArt) { KORR.art = t.dataset.korrArt; KORR.poly = []; zeigeProfilScreen(); return; }
+  const a = t.dataset.korrAktion;
+  if (a === 'rueck') { const r = KORR.rueck.pop(); if (!r) return; zustand.mapping.klassen = r.k; zustand.mapping.koerper = r.b; korrGeaendert(); }
+  else if (a === 'vorschlag') { if (!zustand.mappingOriginal) return; korrMerken(); zustand.mapping.klassen = zustand.mappingOriginal.k.slice(); zustand.mapping.koerper = zustand.mappingOriginal.b.slice(); korrGeaendert(); zustand.mappingKorrigiert = false; zeigeProfilScreen(); }
+  else if (a === 'bestaetigen') { zustand.mappingBestaetigt = true; zeigeProfilScreen(); }
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'korr-pinsel') KORR.pinsel = Number(e.target.value); });
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.id !== 'korr-mal' || !zustand.mapping) return;
+  const p = korrPunkt(e);
+  if (KORR.art === 'poly') {
+    const c = e.target, proPx = c.getBoundingClientRect().width / zustand.mapping.w;
+    if (KORR.poly.length >= 3 && Math.hypot(p.x - KORR.poly[0].x, p.y - KORR.poly[0].y) * proPx < 14) { korrPolySchliessen(); return; }
+    KORR.poly.push(p); zeichnePolyKorr(); return;
+  }
+  korrMerken();
+  if (KORR.art === 'stab') { korrStab(p); korrGeaendert(); return; }
+  KORR.malt = true; KORR.letzte = p; e.target.setPointerCapture(e.pointerId); korrPinsel(p.x, p.y); zeichneKorrektur();
+});
+document.addEventListener('pointermove', (e) => {
+  if (e.target.id !== 'korr-mal' || !zustand.mapping) return;
+  const p = korrPunkt(e);
+  if (KORR.art === 'poly') { if (KORR.poly.length) { KORR.polyMaus = p; zeichnePolyKorr(); } return; }
+  if (!KORR.malt) return;
+  const l = KORR.letzte, schritte = Math.max(1, Math.ceil(Math.hypot(p.x - l.x, p.y - l.y)));
+  for (let s = 1; s <= schritte; s++) korrPinsel(l.x + (p.x - l.x) * s / schritte, l.y + (p.y - l.y) * s / schritte);
+  KORR.letzte = p; zeichneKorrektur();
+});
+const korrEnde = (e) => { if (!KORR.malt) return; KORR.malt = false; korrGeaendert(); };
+document.addEventListener('pointerup', korrEnde);
+document.addEventListener('pointercancel', korrEnde);
+document.addEventListener('dblclick', (e) => {
+  if (e.target.id !== 'korr-mal' || KORR.art !== 'poly') return;
+  e.preventDefault();
+  if (KORR.poly.length >= 2) { const a = KORR.poly[KORR.poly.length - 1], b = KORR.poly[KORR.poly.length - 2]; if (Math.hypot(a.x - b.x, a.y - b.y) < 2) KORR.poly.pop(); }
+  korrPolySchliessen();
+});
+document.addEventListener('keydown', (e) => {
+  if (KORR.art !== 'poly' || !KORR.poly.length || zustand.screen !== 5) return;
+  if (e.key === 'Enter') { e.preventDefault(); korrPolySchliessen(); }
+  else if (e.key === 'Escape') { KORR.poly = []; zeichnePolyKorr(); }
+  else if (e.key === 'Backspace') { e.preventDefault(); KORR.poly.pop(); zeichnePolyKorr(); }
+});
+
 document.addEventListener('change', (e) => {
   if (e.target.id === 'foto-region') { zustand.fotoRegion = e.target.value; zeigeProfilScreen(); }
   else if (e.target.name === 'foto-sicht') { const v = fotoVkof(zustand.mapping); if (v) zustand.fotoSicht[v.region] = e.target.value; zeigeProfilScreen(); }
@@ -1125,10 +1330,13 @@ function zeigeProfilScreen() {
     return zeigeProfilScreen();
   } else if (zustand.foto) {
     // Mapping wird noch berechnet; sorgeFuerMapping() zeigt danach neu an
-    $('profil-inhalt').innerHTML = '<div class="meldung">Das Foto wird ausgewertet …</div>';
+    $('profil-inhalt').innerHTML = zustand.mappingFehler
+      ? '<div class="meldung">Die Auswertung des Fotos ist fehlgeschlagen (' + esc(zustand.mappingFehler) + '). Bitte die App über http://localhost:3000 öffnen und das Foto erneut wählen.</div>'
+      : '<div class="meldung">Das Foto wird ausgewertet …</div>';
   } else {
     $('profil-inhalt').innerHTML = '<div class="meldung">Es ist noch kein Foto vorhanden. Bitte zuerst in Schritt 3 ein Foto wählen.</div>';
   }
+  korrekturStarten(); // Korrektur-Zeichenfläche füllen (falls vorhanden)
   aktualisiereNav();
 }
 
@@ -1244,7 +1452,7 @@ function zeigeBericht() {
     <h3>Körperregion(en)</h3>
     <p style="margin:0">${esc(regionenText().join(', ') || 'nicht angegeben')}</p>
     <h3>Verbrannte Körperoberfläche (VKOF, Grad 2–3) · Schätzung</h3>
-    <p style="margin:0">${(() => { const t = vkofText(vkofBerechnen()); const v = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null; if (v) t.push('aus dem Foto (' + REGIONEN[v.region] + ', ' + (v.faktor < 1 ? 'eine Seite' : 'ganze Region') + '): alle markierten Areale etwa ' + prozentText((v.vkof23 + v.kof1) / 100, 1) + ', davon Grad 2–3 (VKOF) etwa ' + prozentText(v.vkof23 / 100, 1) + ', Grad 1 etwa ' + prozentText(v.kof1 / 100, 1)); return t.length ? t.map(esc).join('<br>') : 'nicht angegeben'; })()}</p>
+    <p style="margin:0">${(() => { const t = vkofText(vkofBerechnen()); const v = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null; if (v) t.push('aus dem Foto (' + REGIONEN[v.region] + ', ' + (v.faktor < 1 ? 'eine Seite' : 'ganze Region') + '; ' + (zustand.mappingBestaetigt ? 'ärztlich bestätigte Markierung' : 'NICHT bestätigter Vorschlag der App') + '): alle markierten Areale etwa ' + prozentText((v.vkof23 + v.kof1) / 100, 1) + ', davon Grad 2–3 (VKOF) etwa ' + prozentText(v.vkof23 / 100, 1) + ', Grad 1 etwa ' + prozentText(v.kof1 / 100, 1)); return t.length ? t.map(esc).join('<br>') : 'nicht angegeben'; })()}</p>
     <p class="klein" style="margin:4px 0 0">${VORGABEN.vkof.hinweise.map(esc).join(' ')}</p>
     <h3>Foto</h3>
     ${zustand.foto ? `<img class="bericht-foto" src="${zustand.foto}" alt="Aufgenommenes Foto">` : ''}

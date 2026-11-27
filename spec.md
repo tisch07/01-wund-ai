@@ -225,7 +225,23 @@ Bei 27 von 36 Bildern werden mindestens 80 % der Team-Wundfläche gefunden. Die 
 - Die App zeigt zur Fläche eine **Spanne** (strenge Schwelle 0,8 bis großzügige 0,35). Eine breite Spanne bedeutet: Das Modell ist unsicher.
 - Weiterhin fehleranfällig: natürlich rosige Haut (Handfläche, Fußsohle) wird teils als Grad 1 markiert; großflächige Rötung ohne gesunde Vergleichshaut.
 
-**Offen für das Medizin-Team:** Von Claude markierte Bilder prüfen; mehr klinische Fotos mit Körperumriss markieren. Annahme „eine Seite = halbe Region“ prüfen. Mindestens 20–30 Bilder mit Körperumriss markieren, damit die Körpermaske gelernt werden kann.
+**Grad 3 (Überarbeitung 27.11.2026):** Eigener Grad-3-Erkenner (Entscheidungswald, Schwelle 0,3, Vorrang vor Grad 1/2; Grad 3 wird von den Farbregeln nicht herabgestuft). Meine Markierung von IMG_1932 korrigiert (gelblich-lederartige Areale = drittgradig imponierend). Gemessen an nicht gesehenen Bildern, nur Verbrennungsbilder:
+
+| | erkannt als Grad 3 | als Grad 2 | als Grad 1 | nicht erkannt |
+|---|---|---|---|---|
+| vorher | 7 % | 12 % | 41 % | 39 % |
+| jetzt | 14 % | 11 % | 38 % | 37 % |
+
+Eine zusätzliche Regel „sehr dunkle Fläche, von Körper umgeben = Grad 3“ wurde getestet und **nicht** eingeschaltet: Sie markierte vor allem Schatten und Haare (Verzerrung der Grad-3-Fläche +3,2 Pp). **Die Grad-3-Erkennung aus dem Foto ist nicht zuverlässig.** Grund: nur 7 Verbrennungsbilder mit Grad 3. Wortgetreu unter der Tiefenkarte: „Die Tiefeneinteilung aus dem Foto ist unsicher: Drittgradige Areale werden häufig nicht oder als Grad 1–2 markiert. Jede markierte und unmarkierte Fläche klinisch prüfen (Rekapillarisierung, Sensibilität, Konsistenz).“
+
+**Offen für das Medizin-Team:** Von Claude markierte Bilder prüfen; mehr klinische Fotos mit Körperumriss markieren; vor allem **weitere Fotos mit drittgradigen Verbrennungen** (Schorf weiß, gelb, braun, schwarz) markieren. Annahme „eine Seite = halbe Region“ prüfen. Mindestens 20–30 Bilder mit Körperumriss markieren, damit die Körpermaske gelernt werden kann.
+
+## 3h. Ärztliche Prüfung und Korrektur der Markierung (Screen 5)
+Die automatische Markierung ist ein **Vorschlag**. In Screen 5 prüft und korrigiert die Ärztin oder der Arzt sie direkt im Foto:
+- Klasse wählen (Grad 1, Grad 2 Blasen, weißlich, drittgradig, Radierer = keine Verbrennung); Werkzeuge Pinsel, Zauberstab (Fläche ähnlicher Farbe füllen), Polygon; „Rückgängig“, „Vorschlag wiederherstellen“.
+- **„Markierung bestätigen“**: Flächen, Profil ohne KI und VKOF aus dem Foto beruhen dann auf der bestätigten Markierung. Nach einer Korrektur gilt keine Modell-Spanne mehr.
+- Anzeige und Bericht nennen die Grundlage wortgetreu: „ärztlich geprüfte und bestätigte Markierung“ bzw. „Vorschlag der App – bitte oben prüfen, korrigieren und bestätigen“; im Bericht „Markierung nicht ärztlich bestätigt (Vorschlag der App).“
+- Foto und Korrekturen werden **nicht gespeichert** (Projektregel). Korrekturen fließen deshalb nicht automatisch ins Lernen ein; dafür gibt es das Markier-Werkzeug mit Testbildern.
 
 ## 4. Was die App nie tut
 - Keine Therapieempfehlung, keine Medikamente
