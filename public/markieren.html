@@ -80,6 +80,7 @@
         <span class="werkzeug" id="art-pinsel" role="button" tabindex="0">Pinsel <kbd>B</kbd></span>
         <span class="werkzeug" id="art-stab" role="button" tabindex="0">Zauberstab (Fläche füllen) <kbd>W</kbd></span>
         <span class="werkzeug" id="art-poly" role="button" tabindex="0">Polygon <kbd>P</kbd></span>
+        <button class="werkzeug" id="btn-ebene" type="button">Ebene: Wunde (O = Körperumriss)</button>
         <label class="klein">Pinsel <input type="range" id="pinsel" min="1" max="40" value="8"> <kbd>[</kbd><kbd>]</kbd></label>
         <label class="klein">Toleranz <input type="range" id="toleranz" min="3" max="40" value="12"></label>
       </div>
@@ -106,7 +107,7 @@
           </div>
           <div class="leinwand"><canvas id="bild2"></canvas><canvas id="vorschlag" class="oben"></canvas></div>
           <p class="klein" id="bild-wertung"></p>
-          <p class="klein">Tasten: <kbd>1</kbd>–<kbd>4</kbd> Klasse · <kbd>0</kbd>/<kbd>E</kbd> Radierer · <kbd>B</kbd> Pinsel · <kbd>W</kbd> Zauberstab · <kbd>P</kbd> Polygon (Punkte klicken, Doppelklick/<kbd>Enter</kbd>/Klick auf ersten Punkt schließt, <kbd>Backspace</kbd> letzter Punkt weg, <kbd>Esc</kbd> abbrechen) · <kbd>Z</kbd> rückgängig · <kbd>V</kbd> Vorschlag · <kbd>Enter</kbd> fertig &amp; weiter · <kbd>←</kbd><kbd>→</kbd> blättern</p>
+          <p class="klein">Tasten: <kbd>1</kbd>–<kbd>4</kbd> Klasse · <kbd>0</kbd>/<kbd>E</kbd> Radierer · <kbd>B</kbd> Pinsel · <kbd>W</kbd> Zauberstab · <kbd>P</kbd> Polygon (Punkte klicken, Doppelklick/<kbd>Enter</kbd>/Klick auf ersten Punkt schließt, <kbd>Backspace</kbd> letzter Punkt weg, <kbd>Esc</kbd> abbrechen) · <kbd>Z</kbd> rückgängig · <kbd>V</kbd> Vorschlag · <kbd>O</kbd> Ebene Körperumriss (dunkel = Hintergrund; korrigieren mit Pinsel/Polygon, Radierer = Hintergrund) · <kbd>Enter</kbd> fertig &amp; weiter · <kbd>←</kbd><kbd>→</kbd> blättern</p>
         </div>
       </div>
     </section>
@@ -195,7 +196,7 @@ function speichernBald() {
 async function speichern(x) {
   try {
     const r = await fetch('/api/markierung', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pfad: x.pfad, w: x.w, h: x.h, kante: MAPPING.kante, fertig: x.fertig, rle: rleKodieren(x.label) }) });
+      body: JSON.stringify({ pfad: x.pfad, w: x.w, h: x.h, kante: MAPPING.kante, fertig: x.fertig, rle: rleKodieren(x.label), koerper: x.koerper ? rleKodieren(x.koerper) : undefined }) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).fehler || 'Fehler');
     $('speicher').textContent = '✓ gespeichert';
     const e = liste.find((y) => y.pfad === x.pfad);
@@ -233,10 +234,10 @@ async function ladeBilddaten(pfad) {
   if (cache.has(pfad)) return cache.get(pfad);
   const img = await ladeBild('/daten/' + encodeURI(pfad));
   const { w, h } = mappingGroesse(img);
-  const x = { pfad, img, w, h, label: new Uint8Array(w * h), fertig: false, vorschlag: null, lab: null, gespeichert: false };
+  const x = { pfad, img, w, h, label: new Uint8Array(w * h), koerper: null, fertig: false, vorschlag: null, lab: null, gespeichert: false };
   try {
     const r = await fetch('/api/markierung?pfad=' + encodeURIComponent(pfad));
-    if (r.ok) { const d = await r.json(); if (d && d.rle && d.w === w && d.h === h) { x.label = rleDekodieren(d.rle, w * h); x.fertig = !!d.fertig; x.gespeichert = true; } }
+    if (r.ok) { const d = await r.json(); if (d && d.rle && d.w === w && d.h === h) { x.label = rleDekodieren(d.rle, w * h); x.fertig = !!d.fertig; x.gespeichert = true; if (d.koerper) x.koerper = rleDekodieren(d.koerper, w * h); } }
   } catch { /* keine Markierung */ }
   cache.set(pfad, x);
   return x;
@@ -261,6 +262,7 @@ async function waehle(i) {
   if (aktiv !== i) return;
   brauchtVorschlag(b);
   if (!b.gespeichert && !b.label.some((v) => v) && $('mit-vorschlag').checked) b.label = b.vorschlag.klassen.slice();
+  if (!b.koerper) b.koerper = b.vorschlag.koerper.slice(); // Körperumriss: Vorschlag der App, bis ihr ihn korrigiert
   for (const id of ['bild', 'bild2']) { const c = $(id); c.width = b.w; c.height = b.h; c.getContext('2d').drawImage(b.img, 0, 0, b.w, b.h); }
   for (const id of ['mal', 'vorschlag', 'hilfe']) { const c = $(id); c.width = b.w; c.height = b.h; }
   polyAbbrechen();
@@ -322,7 +324,7 @@ function zeichnePoly() {
 function polyAbbrechen() { poly = []; polyMaus = null; zeichnePoly(); polyHinweis(); }
 function polySchliessen() {
   if (poly.length < 3) { melde('Für ein Polygon mindestens 3 Punkte setzen.'); return; }
-  rueck.push(b.label.slice()); if (rueck.length > 40) rueck.shift();
+  merkeRueck();
   // Polygon rastern: auf eine Hilfsfläche in Markierungsgröße füllen und auslesen
   const c = document.createElement('canvas'); c.width = b.w; c.height = b.h;
   const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -331,7 +333,7 @@ function polySchliessen() {
   ctx.closePath(); ctx.fillStyle = '#000'; ctx.fill();
   const d = ctx.getImageData(0, 0, b.w, b.h).data;
   let n = 0;
-  for (let i = 0; i < b.w * b.h; i++) if (d[i * 4 + 3] >= 128) { b.label[i] = klasse; n++; }
+  for (let i = 0; i < b.w * b.h; i++) if (d[i * 4 + 3] >= 128) { aktivFeld()[i] = wert(); n++; }
   polyAbbrechen(); zeichneMarkierung(); fertigeAenderung();
   melde(`Polygon gefüllt (${KLASSEN[klasse].name}).`);
 }
@@ -351,7 +353,30 @@ function zeichneFeld(canvas, kl, alpha) {
   }
   ctx.putImageData(d, 0, 0);
 }
-function zeichneMarkierung() { if (b) zeichneFeld($('mal'), b.label, 150); }
+// Ebenen: 'wunde' (Klassen 1–4) oder 'koerper' (Körperumriss: 1 = Körper, Radierer = Hintergrund)
+let ebene = 'wunde';
+const aktivFeld = () => (ebene === 'koerper' ? b.koerper : b.label);
+const wert = () => (ebene === 'koerper' ? (klasse === 0 ? 0 : 1) : klasse);
+function merkeRueck() { rueck.push({ label: b.label.slice(), koerper: b.koerper ? b.koerper.slice() : null }); if (rueck.length > 40) rueck.shift(); }
+function setzeEbene(e) {
+  ebene = e;
+  $('btn-ebene').textContent = e === 'koerper' ? 'Ebene: Körperumriss (O = zurück zu Wunde)' : 'Ebene: Wunde (O = Körperumriss)';
+  $('btn-ebene').classList.toggle('aktiv', e === 'koerper');
+  melde(e === 'koerper' ? 'Körperumriss bearbeiten: jede Klasse = Körper, Radierer = Hintergrund.' : 'Wundflächen bearbeiten.');
+  zeichneMarkierung();
+}
+function zeichneMarkierung() {
+  if (!b) return;
+  const c = $('mal'), ctx = c.getContext('2d'), d = ctx.createImageData(c.width, c.height);
+  const dunkel = ebene === 'koerper' ? 170 : 80; // außerhalb des Körpers abdunkeln (im Körper-Modus stärker)
+  for (let i = 0; i < b.label.length; i++) {
+    if (b.koerper && !b.koerper[i]) { d.data[i * 4] = 19; d.data[i * 4 + 1] = 35; d.data[i * 4 + 2] = 58; d.data[i * 4 + 3] = dunkel; continue; }
+    if (!b.label[i] || ebene === 'koerper') continue;
+    const f = KLASSEN[b.label[i]].farbe;
+    d.data[i * 4] = f[0]; d.data[i * 4 + 1] = f[1]; d.data[i * 4 + 2] = f[2]; d.data[i * 4 + 3] = 150;
+  }
+  ctx.putImageData(d, 0, 0);
+}
 // Rechts angezeigter Vorschlag: KI (Claude), wenn vorhanden und gewählt, sonst Farbanalyse
 const zeigtKi = (x) => !!(x && x.ki && $('zeige-ki').checked);
 const aktuellerVorschlag = (x) => (zeigtKi(x) ? x.ki.klassen : x.vorschlag.klassen);
@@ -453,7 +478,7 @@ function pinsel(x0, y0) {
   for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
     if (dx * dx + dy * dy > rad * rad) continue;
     const xx = x0 + dx, yy = y0 + dy;
-    if (xx >= 0 && xx < b.w && yy >= 0 && yy < b.h) b.label[yy * b.w + xx] = klasse;
+    if (xx >= 0 && xx < b.w && yy >= 0 && yy < b.h) aktivFeld()[yy * b.w + xx] = wert();
   }
 }
 function strich(p) {
@@ -471,7 +496,7 @@ function zauberstab(p) {
   const l0 = L[start], a0 = A[start], b0 = B[start];
   const gesehen = new Uint8Array(w * h), q = [start]; gesehen[start] = 1;
   while (q.length) {
-    const i = q.pop(); b.label[i] = klasse;
+    const i = q.pop(); aktivFeld()[i] = wert();
     const x = i % w, y = (i - x) / w;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const xx = x + dx, yy = y + dy; if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
@@ -492,7 +517,7 @@ $('mal').addEventListener('pointerdown', (e) => {
     if (poly.length >= 3 && Math.hypot(p.x - poly[0].x, p.y - poly[0].y) * proPixel < 12) { polySchliessen(); return; }
     poly.push(p); zeichnePoly(); polyHinweis(); return;
   }
-  rueck.push(b.label.slice()); if (rueck.length > 40) rueck.shift();
+  merkeRueck();
   const p = position(e);
   if (art === 'stab') { zauberstab(p); fertigeAenderung(); return; }
   malt = true; letzte = null; $('mal').setPointerCapture(e.pointerId); strich(p);
@@ -523,13 +548,13 @@ function melde(text) {
 function rueckgaengig() {
   if (!b) return;
   if (!rueck.length) { melde('Nichts zum Rückgängigmachen.'); return; }
-  b.label = rueck.pop(); zeichneMarkierung(); fertigeAenderung(); melde('Rückgängig gemacht.');
+  const r = rueck.pop(); b.label = r.label; b.koerper = r.koerper; zeichneMarkierung(); fertigeAenderung(); melde('Rückgängig gemacht.');
 }
 function vorschlagUebernehmen() {
   if (!b) return;
   const v = aktuellerVorschlag(b);
   if (b.label.every((x, i) => x === v[i])) { melde('Der App-Vorschlag ist schon übernommen.'); return; }
-  rueck.push(b.label.slice()); b.label = v.slice(); zeichneMarkierung(); fertigeAenderung(); melde('App-Vorschlag übernommen.');
+  merkeRueck(); b.label = v.slice(); zeichneMarkierung(); fertigeAenderung(); melde('App-Vorschlag übernommen.');
 }
 function fertigUndWeiter() {
   if (!b) return;
@@ -538,6 +563,7 @@ function fertigUndWeiter() {
   waehle(naechstes >= 0 ? naechstes : Math.min(aktiv + 1, liste.length - 1));
 }
 $('btn-rueck').addEventListener('click', rueckgaengig);
+$('btn-ebene').addEventListener('click', () => setzeEbene(ebene === 'wunde' ? 'koerper' : 'wunde'));
 $('btn-uebernehmen').addEventListener('click', vorschlagUebernehmen);
 // Löschen mit zweitem Klick bestätigen (Bestätigungsfenster sind im Browser-Bereich gesperrt)
 let leerenScharf = null;
@@ -550,7 +576,7 @@ $('btn-leeren').addEventListener('click', () => {
     return;
   }
   clearTimeout(leerenScharf); leerenScharf = null; k.textContent = 'Alles löschen';
-  rueck.push(b.label.slice()); b.label.fill(0); zeichneMarkierung(); fertigeAenderung();
+  merkeRueck(); b.label.fill(0); zeichneMarkierung(); fertigeAenderung();
   melde('Markierung gelöscht (mit Z rückgängig).');
 });
 $('btn-fertig').addEventListener('click', fertigUndWeiter);
@@ -579,6 +605,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'z') rueckgaengig();
   else if (k === 'v') vorschlagUebernehmen();
   else if (k === 'k') kiVorschlagHolen();
+  else if (k === 'o') setzeEbene(ebene === 'wunde' ? 'koerper' : 'wunde');
   else if (k === 'enter') fertigUndWeiter();
   else if (k === 'arrowright') blaettern(1);
   else if (k === 'arrowleft') blaettern(-1);

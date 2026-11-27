@@ -434,6 +434,15 @@ const VORGABEN = {
       oberarm: 4, unterarm: 3, hand: 2.5, fuss: 3.5, // je Seite
     },
     handflaecheProzent: 1, // Handfläche des Patienten inkl. Finger ≈ 1 % (Studien: eher 0,8–0,9 %)
+    // Hochrechnung aus dem Foto (spec.md Abschnitt 3g): eine Ansicht zeigt bei Kopf, Armen, Händen,
+    // Beinen und Füßen etwa die halbe Region; Rumpf vorne/hinten, Gesäß, Genital sind schon eine Seite.
+    eineSeite: 0.5,
+    einseitigeRegionen: ['rumpf_vorne', 'ruecken', 'gesaess', 'genital'],
+    fotoHinweise: [
+      'Hochrechnung aus einem einzelnen 2D-Foto: Gewölbte Flächen erscheinen verkürzt, verdeckte Seiten fehlen.',
+      'Die Markierung ist auf vollständige Erfassung eingestellt und kann die Fläche eher überschätzen.',
+      'Klinische Bestimmung (z. B. Lund und Browder) bleibt maßgeblich.',
+    ],
     hinweise: [
       'Grad 1 (nur Rötung) zählt nicht zur VKOF.',
       'Schätzung, keine Messung: Die Ausdehnung wird in den ersten Tagen häufig überschätzt.',
@@ -527,7 +536,7 @@ function neuerZustand() {
   return {
     screen: 1, weitester: 1,
     patient: { alter: '', geschlecht: '', unfallzeit: '' },
-    regionen: new Set(), vkof: { anteil: {}, hand: '' },
+    regionen: new Set(), vkof: { anteil: {}, hand: '' }, fotoRegion: '', fotoSicht: {},
     foto: null, pruefung: null, vollstaendig: false, trotzdem: false,
     klinik: {},
     befund: null, befundIstBeispiel: false, laeuft: false, fehler: '', mapping: null, mappingLaeuft: false,
@@ -867,22 +876,67 @@ async function sorgeFuerMapping() {
   if (zustand.screen === 5 && zustand.foto === foto) zeigeProfilScreen();
 }
 
-function mappingKarteHTML(m) {
+function mappingKarteHTML(m, mitVkof = true) {
+  const f = m.flaecheJeKlasse || m.anteile;
   const legende = MAPPING.klassen.map((k, i) =>
-    `<li><i style="background:rgb(${k.farbe.join(',')})"></i><span>${esc(k.name)}${m.gefunden ? ` · <strong>${Math.round(m.anteile[i] * 100)} %</strong>` : ''}</span></li>`).join('');
+    `<li><i style="background:rgb(${k.farbe.join(',')})"></i><span>${esc(k.name)}${m.gefunden ? ` · <strong>${prozentText(f[i])}</strong>` : ''}</span></li>`).join('');
+  const verfahren = m.quelle === 'ki'
+    ? 'Markierung durch die KI (Claude), Ränder an die Farbgrenzen im Foto angelegt.'
+    : (MAPPING.modell ? 'Markierung durch ein aus den Team-Markierungen gelerntes Modell, auf möglichst vollständige Erfassung der Verbrennungsareale eingestellt.' : 'Farbbasierte Markierung aus Pixeln und Farbunterschieden zur gesunden Haut.');
   return `
     <h3>Burn Depth Mapping · Tiefenkarte</h3>
-    <p class="klein" style="margin:-4px 0 10px">${m.quelle === 'ki'
-      ? 'Markierung durch die KI (Claude), Ränder an die Farbgrenzen im Foto angelegt.'
-      : 'Farbbasierte Markierung direkt im Foto, berechnet aus Pixeln und Farbunterschieden zur gesunden Haut.'} Vorschlag zur Orientierung, keine Messung.</p>
+    <p class="klein" style="margin:-4px 0 10px">${verfahren} Ausgewertet wird nur der Körper; abgedunkelte Bereiche sind Hintergrund und werden nicht bewertet. Vorschlag zur Orientierung, keine Messung.</p>
     <div class="karte-tiefen mapping">
       <img src="${zustand.foto}" alt="Foto mit Tiefenmarkierung">
+      ${m.koerperOverlay ? `<img class="overlay" src="${m.koerperOverlay}" alt="">` : ''}
       ${m.gefunden ? `<img class="overlay" src="${m.overlay}" alt="">` : ''}
     </div>
-    ${m.gefunden ? '' : '<p class="meldung">Es wurden keine abgrenzbaren Veränderungen erkannt. Bitte Foto prüfen (Licht, Abstand, gesunde Haut am Rand).</p>'}
+    ${m.gefunden ? '' : '<p class="meldung">Es wurden keine abgrenzbaren Veränderungen erkannt. Bitte Foto prüfen (Licht, Abstand, ganze Region im Bild).</p>'}
     <ul class="legende-liste">${legende}</ul>
-    ${m.gefunden ? '<p class="klein">Anteile beziehen sich auf die markierte Fläche, nicht auf die Körperoberfläche.</p>' : ''}`;
+    ${m.gefunden ? '<p class="klein">Prozentwerte = Anteil an der im Foto sichtbaren Körperfläche.</p>' : ''}
+    ${mitVkof ? fotoVkofHTML(m) : ''}`;
 }
+const prozentText = (x, stellen = 0) => (Math.round(x * 100 * 10 ** stellen) / 10 ** stellen).toLocaleString('de-DE') + ' %';
+
+/* ---------- Fläche im Foto → Körperoberfläche (spec.md Abschnitt 3g, ENTWURF) ---------- */
+function fotoVkof(m) {
+  const regionen = [...zustand.regionen];
+  if (!regionen.length || !m || !m.flaecheJeKlasse) return null;
+  const region = regionen.includes(zustand.fotoRegion) ? zustand.fotoRegion : regionen[0];
+  const regionPct = vkofRegionen(vkofAltersgruppe(zustand.patient.alter))[region];
+  const sicht = zustand.fotoSicht[region] || (VORGABEN.vkof.einseitigeRegionen.includes(region) ? 'ganz' : 'seite');
+  const faktor = sicht === 'ganz' ? 1 : VORGABEN.vkof.eineSeite;
+  const sichtbar = regionPct * faktor;               // sichtbare Körperoberfläche im Foto, in % der gesamten KOF
+  const [g1, bl, ws, g3] = m.flaecheJeKlasse;
+  const anteil23 = bl + ws + g3;                     // Grad 2–3 (zählt zur VKOF)
+  return { regionen, region, regionPct, sicht, faktor, sichtbar, anteil1: g1, anteil23, vkof23: anteil23 * sichtbar, kof1: g1 * sichtbar };
+}
+function fotoVkofHTML(m) {
+  const v = fotoVkof(m);
+  if (!v) return '<p class="meldung">Für die Umrechnung in Körperoberfläche bitte in Schritt 2 die Region wählen, die das Foto zeigt.</p>';
+  const auswahl = v.regionen.map((id) => `<option value="${id}" ${id === v.region ? 'selected' : ''}>${esc(REGIONEN[id])}</option>`).join('');
+  return `
+    <h3>Fläche im Foto → Körperoberfläche</h3>
+    <div class="feld"><label for="foto-region">Das Foto zeigt die Region</label><select id="foto-region">${auswahl}</select></div>
+    <div class="feld"><span class="klein">Sichtbar auf dem Foto:</span>
+      <div class="chips" id="foto-sicht">
+        <label><input type="radio" name="foto-sicht" value="seite" ${v.sicht === 'seite' ? 'checked' : ''}><span>eine Seite (etwa die halbe Region)</span></label>
+        <label><input type="radio" name="foto-sicht" value="ganz" ${v.sicht === 'ganz' ? 'checked' : ''}><span>die ganze Region</span></label>
+      </div></div>
+    <div class="info">
+      <strong>Alle markierten Verbrennungsareale: etwa ${prozentText((v.vkof23 + v.kof1) / 100, 1)} der Körperoberfläche</strong>
+      <br>${prozentText(v.anteil1 + v.anteil23)} der sichtbaren Körperfläche × ${v.sichtbar.toLocaleString('de-DE')} % Körperoberfläche
+      (${esc(REGIONEN[v.region])} = ${v.regionPct.toLocaleString('de-DE')} %${v.faktor < 1 ? ', davon sichtbar etwa die Hälfte' : ''})
+      <br><strong>davon Grad 2–3 = geschätzte VKOF aus dem Foto: etwa ${prozentText(v.vkof23 / 100, 1)}</strong>
+      <br>davon Grad 1 (zählt nicht zur VKOF): etwa ${prozentText(v.kof1 / 100, 1)}
+      <br><span class="klein">Die Unterscheidung Grad 1 / Grad 2 ist auf dem Foto unsicher; die Gesamtfläche ist verlässlicher als die Aufteilung.</span>
+      <br><span class="klein">${VORGABEN.vkof.fotoHinweise.map(esc).join(' ')}</span>
+    </div>`;
+}
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'foto-region') { zustand.fotoRegion = e.target.value; zeigeProfilScreen(); }
+  else if (e.target.name === 'foto-sicht') { const v = fotoVkof(zustand.mapping); if (v) zustand.fotoSicht[v.region] = e.target.value; zeigeProfilScreen(); }
+});
 
 function aussagenFuer(befund) {
   const saetze = [];
@@ -1182,12 +1236,12 @@ function zeigeBericht() {
     <h3>Körperregion(en)</h3>
     <p style="margin:0">${esc(regionenText().join(', ') || 'nicht angegeben')}</p>
     <h3>Verbrannte Körperoberfläche (VKOF, Grad 2–3) · Schätzung</h3>
-    <p style="margin:0">${(() => { const t = vkofText(vkofBerechnen()); return t.length ? t.map(esc).join('<br>') : 'nicht angegeben'; })()}</p>
+    <p style="margin:0">${(() => { const t = vkofText(vkofBerechnen()); const v = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null; if (v) t.push('aus dem Foto (' + REGIONEN[v.region] + ', ' + (v.faktor < 1 ? 'eine Seite' : 'ganze Region') + '): alle markierten Areale etwa ' + prozentText((v.vkof23 + v.kof1) / 100, 1) + ', davon Grad 2–3 (VKOF) etwa ' + prozentText(v.vkof23 / 100, 1) + ', Grad 1 etwa ' + prozentText(v.kof1 / 100, 1)); return t.length ? t.map(esc).join('<br>') : 'nicht angegeben'; })()}</p>
     <p class="klein" style="margin:4px 0 0">${VORGABEN.vkof.hinweise.map(esc).join(' ')}</p>
     <h3>Foto</h3>
     ${zustand.foto ? `<img class="bericht-foto" src="${zustand.foto}" alt="Aufgenommenes Foto">` : ''}
     <p class="klein">Bildprüfung: ${esc(pruefText)}</p>
-    ${zustand.mapping && !zustand.befundIstBeispiel && b && b.beurteilbar ? mappingKarteHTML(zustand.mapping) : ''}
+    ${zustand.mapping && !zustand.befundIstBeispiel && b && b.beurteilbar ? mappingKarteHTML(zustand.mapping, false) : ''}
     <h3>Klinische Befundmatrix</h3>
     <dl>${VORGABEN.klinik.map((m) => `<dt>${esc(m.name)}</dt><dd>${esc(zustand.klinik[m.id] || 'nicht angegeben')}</dd>`).join('')}</dl>
     <h3>Burn Depth Profiling</h3>

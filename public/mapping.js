@@ -7,6 +7,12 @@
    ================================================================ */
 const MAPPING = {
   modell: null,      // gelernter Entscheidungsbaum, wird von modell.js gesetzt
+  // Körpermaske: nur Haut/Extremitäten/Rumpf werden ausgewertet (Hintergrund nie)
+  koerper: {
+    crMin: 133, crMax: 192, cbMin: 70, cbMax: 130, // Hautbereich in YCrCb (für Rötung nach oben erweitert)
+    minSaettigung: 8, tonMin: -25, tonMax: 70,      // Lab: Mindestsättigung und Farbton der Haut
+    minFlaeche: 0.02, grossOhneWunde: 0.15,         // Körperflächen ohne Wunde nur, wenn groß (Anteil am Bild)
+  },
   kante: 360,        // Auswertung auf verkleinertem Bild
   randAnteil: 0.08,  // Bildrand als Bezug für gesunde Haut
   klassen: [
@@ -446,24 +452,41 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
         else if (haut[i] && tonDiff >= S.roetungFarbton && dA > S.roetung) kl[i] = 1;
       }
 
-      // 5. Merkmale je Pixel für das gelernte Modell (Reihenfolge wie MERKMALE)
-      let merkmale = null, regionen = null;
+      // 5. Merkmale je Pixel (Reihenfolge wie MERKMALE) und Teilflächen (Superpixel)
+      const merkmale = new Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(w, x + r + 1), y1 = Math.min(h, y + r + 1);
+        const anz = (x1 - x0) * (y1 - y0);
+        const Ci = Math.hypot(A[i], B[i]), ton = Math.atan2(B[i], A[i]) * 180 / Math.PI;
+        merkmale[i] = [L[i], A[i], B[i], ton, Ci, L[i] - Lr, A[i] - Ar, tonRef - ton, Ci - cRef,
+          glanzZone[i], haut[i], L0[i] - box(intL, x0, y0, x1, y1) / anz, box(intA, x0, y0, x1, y1) / anz - Ar, kl[i], Lr, Ar];
+      }
+      const regelKl = kl.slice();
+      const sp = superpixel(L, A, B, w, h, (modell && modell.superpixel) || 400);
+      const regionen = { lab: sp.lab, anzahl: sp.anzahl, X: regionMerkmale(sp, merkmale, regelKl, glanz, w, h) };
+
+      // 6. Körpermaske: nur Haut/Extremitäten/Rumpf auswerten, Hintergrund nie
+      const koerper = koerperMaske(px, sp, regelKl, haut, w, h);
+      regionen.imKoerper = koerperAnteilJeRegion(sp, koerper);
+
+      // 7. Gelerntes Modell
       const istWald = !!(modell && modell.art === 'wald');
-      if (modell || optionen.merkmale || optionen.regionen) {
-        merkmale = new Array(n);
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-          const i = y * w + x;
-          const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(w, x + r + 1), y1 = Math.min(h, y + r + 1);
-          const anz = (x1 - x0) * (y1 - y0);
-          const Ci = Math.hypot(A[i], B[i]), ton = Math.atan2(B[i], A[i]) * 180 / Math.PI;
-          merkmale[i] = [L[i], A[i], B[i], ton, Ci, L[i] - Lr, A[i] - Ar, tonRef - ton, Ci - cRef,
-            glanzZone[i], haut[i], L0[i] - box(intL, x0, y0, x1, y1) / anz, box(intA, x0, y0, x1, y1) / anz - Ar, kl[i], Lr, Ar];
+      const istZweistufig = !!(modell && modell.art === 'zweistufig');
+      const verbranntP = new Float32Array(sp.anzahl); // Anteil der Bäume, die "verbrannt" sagen
+      if (istZweistufig) {
+        // Stufe 1: verbrannt ja/nein (auf hohe Sensitivität eingestellt), Stufe 2: welche Klasse
+        for (let k = 0; k < sp.anzahl; k++) verbranntP[k] = waldAnteil(modell.verbrannt, regionen.X[k], 1);
+        const kr = regionen.X.map((v, k) => (verbranntP[k] >= modell.schwelle ? Math.max(1, waldKlasse(modell.klassen, v)) : 0));
+        // Was das Modell sicher für verbrannt hält, gehört immer zum Körper (falls die Hautregeln es verpasst haben)
+        const sicher = Math.max(modell.schwelle, modell.sicherKoerper || 0.6);
+        for (let i = 0; i < n; i++) if (verbranntP[sp.lab[i]] >= sicher) koerper[i] = 1;
+        for (let i = 0; i < n; i++) {
+          const k = kr[sp.lab[i]];
+          kl[i] = k === 0 ? 0 : (modell.regelSonderklassen && regelKl[i] >= 2 ? regelKl[i] : k);
         }
-        if (istWald || optionen.regionen) {
-          // Teilflächen (Superpixel) bilden und je Fläche Merkmale sammeln
-          const sp = superpixel(L, A, B, w, h, (modell && modell.superpixel) || 400);
-          regionen = { lab: sp.lab, anzahl: sp.anzahl, X: regionMerkmale(sp, merkmale, kl, glanz, w, h) };
-        }
+      }
+      if (istWald || (modell && !istZweistufig)) {
         if (istWald) {
           // Entscheidungswald entscheidet je Teilfläche über die Klasse
           const kr = regionen.X.map((v) => waldKlasse(modell.baeume, v));
@@ -476,11 +499,14 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
           for (let i = 0; i < n; i++) kl[i] = baumKlasse(modell.baum || modell, merkmale[i]);
         }
       }
+      // Außerhalb des Körpers wird nichts markiert
+      for (let i = 0; i < n; i++) if (!koerper[i]) kl[i] = 0;
       kl = mehrheitsfilter(kl, w, h);
-      // Kleine Flächen entfernen. Dunkle oder weißliche Flächen, die den Bildrand berühren,
-      // gelten als Hintergrund (die Wunde soll vollständig im Bild sein).
+      for (let i = 0; i < n; i++) if (!koerper[i]) kl[i] = 0;
+      // Kleine Flächen entfernen. (Der Hintergrund ist schon durch die Körpermaske ausgeschlossen;
+      // Wundflächen dürfen den Bildrand berühren, z. B. wenn ein Arm aus dem Bild läuft.)
       const minPx = Math.round(n * S.minFlaeche);
-      kl = flaechenFiltern(kl, w, h, (g, rand, wert) => g >= minPx && !(rand && (wert >= 2)));
+      kl = flaechenFiltern(kl, w, h, (g) => g >= minPx);
       // Dunkle Flächen nur behalten, wenn sie an andere Wundbereiche grenzen (sonst Schatten, Haare, Gegenstände)
       const nahWunde = new Uint8Array(n);
       for (let i = 0; i < n; i++) if (kl[i] >= 1 && kl[i] <= 3) nahWunde[i] = 1;
@@ -493,17 +519,93 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
       const gefunden = markiert / n >= S.minMarkiert;
 
       if (!gefunden) kl.fill(0);
+      let koerperPx = 0; for (let i = 0; i < n; i++) koerperPx += koerper[i];
       return {
         w, h, gefunden, klassen: kl, bezug: { L: Lr, a: Ar, b: Br },
         anteile: [1, 2, 3, 4].map((k) => (markiert ? zaehler[k] / markiert : 0)),
         markiertAnteil: markiert / n,
+        // Flächen bezogen auf die im Foto sichtbare Körperoberfläche (für die VKOF-Hochrechnung)
+        koerper, koerperAnteil: koerperPx / n,
+        flaecheJeKlasse: [1, 2, 3, 4].map((k) => (koerperPx ? zaehler[k] / koerperPx : 0)),
         overlay: mitOverlay ? klassenBild(kl, w, h, 140) : null,
+        koerperOverlay: mitOverlay ? koerperBild(koerper, w, h) : null,
         merkmale: optionen.merkmale ? merkmale : undefined,
-        regionen: optionen.regionen ? regionen : undefined,
+        regionen: optionen.regionen ? { ...regionen, verbranntP } : undefined,
       };
 }
 
+/* ---------- Körpermaske: welche Pixel gehören zum Körper (Haut, auch verbrannt)? ---------- */
+// Hautfarbe nach YCrCb (Bereich für Rötung erweitert) ODER Lab-Hautregel ODER von den Regeln
+// als Wunde erkannt; je Teilfläche entschieden, dann Lücken geschlossen, Löcher gefüllt,
+// kleine Splitter verworfen.
+function koerperMaske(px, sp, regelKl, haut, w, h, K = MAPPING.koerper) {
+  const n = w * h, hautPx = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const R = px[i * 4], G = px[i * 4 + 1], B = px[i * 4 + 2];
+    const Y = 0.299 * R + 0.587 * G + 0.114 * B, Cr = (R - Y) * 0.713 + 128, Cb = (B - Y) * 0.564 + 128;
+    const ycc = Y > 35 && Cr >= K.crMin && Cr <= K.crMax && Cb >= K.cbMin && Cb <= K.cbMax;
+    const [, a, b] = rgbZuLab(R, G, B);
+    const ton = Math.atan2(b, a) * 180 / Math.PI, c = Math.hypot(a, b);
+    // Haut hat eine gewisse Farbsättigung (weiße/graue Laken und Wände nicht) und einen rötlichen bis
+    // gelblich-braunen Farbton (beige Wände, Holz sind gelber)
+    const hautTon = c >= K.minSaettigung && ton >= K.tonMin && ton <= K.tonMax;
+    hautPx[i] = (ycc && hautTon) || (regelKl[i] >= 1 && regelKl[i] <= 3) ? 1 : 0; // dunkle Flächen (Regel-Klasse 4) nicht: Schorf wird über das Füllen von Löchern erfasst
+  }
+  // je Teilfläche: Körper, wenn mindestens die Hälfte der Pixel hautähnlich ist
+  const z = new Int32Array(sp.anzahl), s = new Int32Array(sp.anzahl);
+  for (let i = 0; i < n; i++) { z[sp.lab[i]]++; s[sp.lab[i]] += hautPx[i]; }
+  let m = new Uint8Array(n);
+  for (let i = 0; i < n; i++) m[i] = s[sp.lab[i]] * 2 >= z[sp.lab[i]] ? 1 : 0;
+  // Lücken schließen (Dilatation, dann Erosion)
+  const r = Math.max(2, Math.round(Math.max(w, h) * 0.015));
+  const dAus = abstandZu(m, w, h, r);
+  const dil = new Uint8Array(n); for (let i = 0; i < n; i++) dil[i] = dAus[i] >= 0 ? 1 : 0;
+  const nicht = new Uint8Array(n); for (let i = 0; i < n; i++) nicht[i] = dil[i] ? 0 : 1;
+  const dIn = abstandZu(nicht, w, h, r);
+  for (let i = 0; i < n; i++) m[i] = dil[i] && dIn[i] < 0 ? 1 : (m[i] && dil[i] ? 1 : 0);
+  // Löcher füllen (z. B. dunkler Schorf mitten in der Haut): alles, was vom Rand aus nicht erreichbar ist
+  const erreicht = new Uint8Array(n), q = [];
+  for (let x = 0; x < w; x++) for (const y of [0, h - 1]) { const i = y * w + x; if (!m[i] && !erreicht[i]) { erreicht[i] = 1; q.push(i); } }
+  for (let y = 0; y < h; y++) for (const x of [0, w - 1]) { const i = y * w + x; if (!m[i] && !erreicht[i]) { erreicht[i] = 1; q.push(i); } }
+  while (q.length) {
+    const i = q.pop(), x = i % w, y = (i - x) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + dx, yy = y + dy; if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
+      const j = yy * w + xx; if (!m[j] && !erreicht[j]) { erreicht[j] = 1; q.push(j); }
+    }
+  }
+  for (let i = 0; i < n; i++) if (!m[i] && !erreicht[i]) m[i] = 1;
+  // Zusammenhängende Körperflächen: behalten, wenn sie eine von den Regeln erkannte Wunde enthalten
+  // oder groß sind; kleine Splitter (Gegenstände, Möbel in Hautfarbe) verwerfen
+  const wunde = new Uint8Array(n); for (let i = 0; i < n; i++) if (regelKl[i] >= 1 && regelKl[i] <= 3) wunde[i] = 1;
+  // größte Körperfläche immer behalten (das ist fast immer die fotografierte Körperregion)
+  let groesste = 0;
+  flaechenFiltern(m.slice(), w, h, (g) => { groesste = Math.max(groesste, g); return true; });
+  m = flaechenFiltern(m, w, h, (g, rand, wert, teile) =>
+    g === groesste || (g >= n * K.minFlaeche && (g >= n * K.grossOhneWunde || teile.some((i) => wunde[i]))));
+  return m;
+}
+function koerperAnteilJeRegion(sp, koerper) {
+  const z = new Int32Array(sp.anzahl), s = new Int32Array(sp.anzahl);
+  for (let i = 0; i < koerper.length; i++) { z[sp.lab[i]]++; s[sp.lab[i]] += koerper[i]; }
+  return Array.from(z, (v, k) => (v ? s[k] / v : 0));
+}
+// Anteil der Bäume, die für eine bestimmte Klasse stimmen
+function waldAnteil(wald, v, klasse) {
+  let s = 0; for (const baum of wald) if (baumKlasse(baum, v) === klasse) s++;
+  return s / wald.length;
+}
+
 // Klassenfeld als durchsichtiges PNG (für die Anzeige über dem Foto)
+// Abdunklung außerhalb des Körpers als durchsichtiges PNG (zeigt, welcher Teil ausgewertet wurde)
+function koerperBild(koerper, w, h) {
+  const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
+  const octx = oc.getContext('2d'); const od = octx.createImageData(w, h);
+  for (let i = 0; i < koerper.length; i++) if (!koerper[i]) { od.data[i * 4] = 19; od.data[i * 4 + 1] = 35; od.data[i * 4 + 2] = 58; od.data[i * 4 + 3] = 150; }
+  octx.putImageData(od, 0, 0);
+  return oc.toDataURL('image/png');
+}
+
 function klassenBild(kl, w, h, alpha) {
   const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
   const octx = oc.getContext('2d'); const od = octx.createImageData(w, h);
@@ -612,17 +714,24 @@ function kantenVerfeinern(kl, img, w, h, bandAnteil = KI.band) {
 }
 
 // Ergebnis in dieselbe Form wie analysiereBild bringen
-function kiErgebnis(kl, w, h, mitOverlay = true, hinweise = []) {
+function kiErgebnis(kl, w, h, mitOverlay = true, hinweise = [], koerper = null) {
   kl = mehrheitsfilter(kl, w, h);
   kl = kleineFlaechenEntfernen(kl, w, h, Math.round(w * h * 0.001));
+  // nur innerhalb des Körpers (Körpermaske aus der Farbanalyse), Wundflächen gehören immer dazu
+  if (!koerper) koerper = new Uint8Array(w * h).fill(1);
+  for (let i = 0; i < kl.length; i++) if (kl[i]) koerper[i] = 1;
   const z = [0, 0, 0, 0, 0]; for (const v of kl) z[v]++;
   const markiert = w * h - z[0];
+  let koerperPx = 0; for (const v of koerper) koerperPx += v;
   return {
     w, h, klassen: kl, quelle: 'ki', hinweise,
     gefunden: markiert / (w * h) >= MAPPING.schwellen.minMarkiert,
     anteile: [1, 2, 3, 4].map((k) => (markiert ? z[k] / markiert : 0)),
     markiertAnteil: markiert / (w * h),
+    koerper, koerperAnteil: koerperPx / (w * h),
+    flaecheJeKlasse: [1, 2, 3, 4].map((k) => (koerperPx ? z[k] / koerperPx : 0)),
     overlay: mitOverlay ? klassenBild(kl, w, h, 140) : null,
+    koerperOverlay: mitOverlay ? koerperBild(koerper, w, h) : null,
   };
 }
 
@@ -645,5 +754,8 @@ async function kiSegmentierung(img, { beispiele = [], zweiteRunde = KI.zweiteRun
   }
   if (!d.beurteilbar) kl.fill(0);
   if (verfeinern) kl = kantenVerfeinern(kl, img, w, h);
-  return { ...kiErgebnis(kl, w, h, mitOverlay, d.hinweise), roh: d };
+  // Hintergrund nie markieren: Körpermaske aus der lokalen Analyse
+  const koerper = analysiereBild(img, MAPPING.schwellen, false).koerper;
+  for (let i = 0; i < kl.length; i++) if (!koerper[i]) kl[i] = 0;
+  return { ...kiErgebnis(kl, w, h, mitOverlay, d.hinweise, koerper), roh: d };
 }

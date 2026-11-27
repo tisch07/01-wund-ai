@@ -189,6 +189,37 @@ Eingesetzt ist die Mischung (`public/modell.js`). Die Verbesserung ist klein. Ei
 
 **Offen für das Medizin-Team:** Werte der Tabelle prüfen; Handfläche mit 1 % oder 0,8 %; ob die App die VKOF später aus dem Foto-Mapping vorschlagen soll (dafür bräuchte das Foto einen Maßstab).
 
+## 3g. Nur den Körper auswerten und markierte Fläche in Körperoberfläche umrechnen (Entwurf)
+> Im Code: `koerperMaske` und `MAPPING.koerper` in `public/mapping.js`, `fotoVkof` in `public/index.html`, Modell in `public/modell.js`.
+
+**Körpermaske:** Ausgewertet werden nur Haut, Extremitäten und Rumpf, der Hintergrund (Wände, Laken, Möbel, Kleidung, Gras) nie.
+1. Haut = Farbbereich nach YCrCb (für Rötung erweitert) **und** Lab-Farbton −25° bis 70° mit Mindestsättigung 8; außerdem alle von den Farbregeln als Rötung, Blase oder weißlich erkannten Pixel.
+2. Entscheidung je Teilfläche (Superpixel): Körper, wenn mindestens die Hälfte hautähnlich ist. Danach werden Lücken geschlossen und Löcher gefüllt, damit Schorf mitten in der Haut dazugehört.
+3. Behalten werden die größte Körperfläche, Flächen mit erkannter Wunde und Flächen ab 15 % des Bildes. Was das Modell sicher für verbrannt hält (mindestens 60 % der Bäume), gehört immer zum Körper.
+4. Die Abdunklung im Ergebnis zeigt, was nicht bewertet wurde.
+
+**Erkennung der Verbrennungsareale (zweistufiges Modell):** Stufe 1 entscheidet je Teilfläche „verbrannt ja/nein“. Sie ist auf **vollständige Erfassung** eingestellt: verbrannt, sobald 18 % der Bäume zustimmen. Stufe 2 bestimmt die Klasse. Blasen, weißlich und drittgradig aus den Farbregeln haben Vorrang.
+
+Messung an 36 Team-Markierungen, getestet jeweils an nicht gesehenen Bildern (6 Gruppen):
+
+| | Sensitivität (Anteil der Team-Wundfläche gefunden) | Präzision (Anteil der Markierung, die das Team auch markiert hat) | Überdeckung Wunde |
+|---|---|---|---|
+| Farbregeln mit Körpermaske | 41 % | 41 % | 26 % |
+| zweistufiges Modell | **82 %** | 44 % | 40 % |
+
+Bei 27 von 36 Bildern werden mindestens 80 % der Team-Wundfläche gefunden. Die hohe Sensitivität geht auf Kosten der Präzision: Angrenzende Haut wird oft mitmarkiert. Bekannte Schwächen: farbiges Licht (wunde_29), Hand vor Gras (wunde_10), helle gesunde Fußsohlen werden teils als „weißlich“ markiert. Die Klassen (Grad 1 / Blasen / weißlich / drittgradig) bleiben unsicher.
+
+**Fläche im Foto → Körperoberfläche:**
+1. Anteil je Klasse = markierte Pixel / Pixel der Körpermaske (sichtbare Körperfläche).
+2. Die Region, die das Foto zeigt, wird in Screen 5 gewählt (Vorgabe: erste Region aus Screen 2). Ihr Anteil an der Körperoberfläche kommt aus der Lund-Browder-Tabelle (Abschnitt 3f, altersabhängig).
+3. Sichtbarer Anteil: Bei Kopf, Armen, Händen, Beinen und Füßen zeigt ein Foto **eine Seite ≈ halbe Region** (umstellbar auf „ganze Region“). Rumpf vorne, Rücken, Gesäß und Genitalbereich gelten als ganze Region.
+4. Ausgegeben werden: **alle markierten Areale in % Körperoberfläche**, davon **Grad 2–3 = geschätzte VKOF aus dem Foto**, davon Grad 1 (zählt nicht zur VKOF).
+5. Wortgetreu dabei: „Hochrechnung aus einem einzelnen 2D-Foto: Gewölbte Flächen erscheinen verkürzt, verdeckte Seiten fehlen.“, „Die Markierung ist auf vollständige Erfassung eingestellt und kann die Fläche eher überschätzen.“ und „Klinische Bestimmung (z. B. Lund und Browder) bleibt maßgeblich.“
+
+**Körperumriss im Markier-Werkzeug:** Ebene „Körperumriss“ (Taste `O`). Die App schlägt den Umriss vor, das Team korrigiert ihn (Radierer = Hintergrund). Der Umriss wird mit der Markierung gespeichert (`koerper` in der JSON-Datei) und dient zum Lernen einer besseren Körpermaske.
+
+**Offen für das Medizin-Team:** Ist die hohe Sensitivität auf Kosten der Präzision gewollt? Annahme „eine Seite = halbe Region“ prüfen. Mindestens 20–30 Bilder mit Körperumriss markieren, damit die Körpermaske gelernt werden kann.
+
 ## 4. Was die App nie tut
 - Keine Therapieempfehlung, keine Medikamente
 - Keine eindeutige Diagnose, keine Ampel oder Risikostufe

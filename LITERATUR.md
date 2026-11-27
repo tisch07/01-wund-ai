@@ -55,6 +55,10 @@ Quellen: NHS North Bristol, Burns Assessment · ACI NSW, Recognising burn depths
 
 **Genauigkeit:** Die Ausdehnung wird in den ersten Tagen häufig überschätzt (Fachartikel zur AWMF-Leitlinie). In einer Studie mit simulierten Verbrennungen von 25–35 % überschätzten Handflächenregel, Neunerregel und Lund-Browder-Tabelle im Mittel um 10,6, 19,7 und 8,3 %. Eine Smartphone-App mit 3D-Modell lag im Mittel 1,9 % darunter (Burns & Trauma 2018, kleine Studie). Eine Studie an Puppen (2023) fand für eine App die geringste Abweichung.
 
+**Fläche aus Fotos:** Eine Hochrechnung aus einem einzelnen 2D-Foto ist grundsätzlich ungenau: Gewölbte Körperteile erscheinen verkürzt, die abgewandte Seite fehlt. Die oben genannten Studien zeigen, dass Verfahren mit 3D-Körpermodell (Smartphone-Apps) genauer sind als die klassischen Faustregeln, allerdings nur an simulierten Verbrennungen getestet. Die App nutzt deshalb die Lund-Browder-Anteile als Bezug und zeigt die Annahmen offen an (`spec.md` Abschnitt 3g).
+
+**Abbildungen aus der Literatur:** Fotos aus Fachartikeln und Leitlinien sind urheberrechtlich geschützt und wurden nicht verwendet. Grundlage für die Bildauswertung sind die frei lizenzierten Testbilder (`daten/testbilder/referenz.csv`) und die Markierungen des Teams.
+
 **Bewusst nicht in der App:** Verlegungskriterien in ein Zentrum für Schwerbrandverletzte und Formeln für die Flüssigkeitsgabe. Das wären Therapie- bzw. Behandlungsentscheidungen (siehe `spec.md`, Abschnitt 4).
 
 ## 6. Offene Punkte für das Medizin-Team

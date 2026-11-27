@@ -84,8 +84,12 @@ async function markierWerkzeug(req, res, url) {
     if (!sichererBildPfad(d.pfad) || !Number.isInteger(d.w) || !Number.isInteger(d.h) || typeof d.rle !== 'string' || !/^[0-4]:\d+(,[0-4]:\d+)*$/.test(d.rle)) {
       return json(400, { fehler: 'Ungültige Markierung' });
     }
+    if (d.koerper !== undefined && (typeof d.koerper !== 'string' || !/^[01]:\d+(,[01]:\d+)*$/.test(d.koerper))) {
+      return json(400, { fehler: 'Ungültiger Körperumriss' });
+    }
     fs.mkdirSync(MARK_DIR, { recursive: true });
     const inhalt = { pfad: d.pfad, w: d.w, h: d.h, kante: d.kante, fertig: !!d.fertig, gespeichert: new Date().toISOString(), rle: d.rle };
+    if (d.koerper) inhalt.koerper = d.koerper; // Körperumriss (1 = Körper), optional
     fs.writeFileSync(markDatei(d.pfad), JSON.stringify(inhalt));
     return json(200, { ok: true });
   }
@@ -95,7 +99,9 @@ async function markierWerkzeug(req, res, url) {
     let d;
     try { d = JSON.parse(await leseBody(req, 8 * 1024 * 1024)); } catch { return json(400, { fehler: 'Ungültige Daten' }); }
     const m = d && d.modell;
-    if (!m || m.art !== 'wald' || !Array.isArray(m.baeume) || !m.baeume.length) return json(400, { fehler: 'Ungültiges Modell' });
+    const okWald = m && m.art === 'wald' && Array.isArray(m.baeume) && m.baeume.length;
+    const okZwei = m && m.art === 'zweistufig' && Array.isArray(m.verbrannt) && m.verbrannt.length && Array.isArray(m.klassen) && m.klassen.length && Number.isFinite(m.schwelle);
+    if (!okWald && !okZwei) return json(400, { fehler: 'Ungültiges Modell' });
     const kopf = String(d.info || '').split('\n').map((z) => '// ' + z.replace(/[^\x20-\x7EäöüÄÖÜß%→–·]/g, '')).join('\n');
     const inhalt = `// Wund-AI · Gelerntes Modell für das Burn Depth Mapping (ENTWURF, nicht validiert)\n${kopf}\n// Zum Abschalten: die Zeile unten auskommentieren (dann gelten nur die Farbregeln).\nMAPPING.modell = ${JSON.stringify(m)};\n`;
     fs.writeFileSync(path.join(PUBLIC_DIR, 'modell.js'), inhalt);

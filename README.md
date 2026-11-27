@@ -46,7 +46,7 @@ Immer gilt: keine Ampel, keine feste Diagnose. Im Ergebnis stehen immer „Eine 
 | `server.js` | Kleiner Server, liefert die Seite aus. Start: `node --env-file=.env server.js` |
 | `public/index.html` | Die App: Foto-Upload, Vorschau, Befund mit Burn Depth Scale. Beispielbefunde unter `?demo=1` |
 | `public/mapping.js` | Farbanalyse für das Burn Depth Mapping (Regeln und Schwellen, siehe `spec.md` 3d). Wird von App und Markier-Werkzeug genutzt. |
-| `public/modell.js` | Gelerntes Modell (Entscheidungswald auf Teilflächen), aus den Team-Markierungen gelernt; Messwerte stehen im Dateikopf |
+| `public/modell.js` | Gelerntes zweistufiges Modell (verbrannt ja/nein mit hoher Sensitivität, dann Klasse), aus den Team-Markierungen gelernt; Messwerte stehen im Dateikopf |
 | `public/markieren.html` | Markier-Werkzeug fürs Team: Testbilder aus `daten/` markieren (Pinsel, Zauberstab, Tastenkürzel), mit dem App-Vorschlag vergleichen, Farbschwellen abstimmen. Nur über den Server öffnen: `http://localhost:3000/markieren.html` |
 | `daten/markierungen/` | Vom Team gespeicherte Markierungen (eine JSON-Datei pro Bild), Grundlage zum Abstimmen der Farbanalyse |
 | `daten/privat/` | Eigene Fotos des Teams (mit Einwilligung). **Nur lokal:** per `.gitignore` von GitHub ausgeschlossen, ebenso ihre Markierungen (`daten/markierungen/privat__*`). Der Server zeigt sie nur am eigenen Rechner, nicht im WLAN. |

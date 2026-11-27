@@ -60,7 +60,7 @@ Präklinisch und stationär: Ärztinnen und Ärzte, Notfallsanitäterinnen und N
 | Screen 2 Body Mapping (Vorder- und Rückseite, 13 Regionen) mit VKOF-Schätzung (Lund und Browder, Handflächenregel) | vorhanden, mindestens eine Region nötig; VKOF-Werte Entwurf (spec.md 3f) |
 | Screen 3 Foto mit Anleitung, Hilfsrahmen, Prüfung von Auflösung, Schärfe, Belichtung; Vollständigkeit zum Bestätigen | vorhanden. Prüfwerte vorläufig, an Testbildern geprüft |
 | Screen 4 Klinische Befundmatrix | vorhanden, wird mit dem Foto verrechnet (spec.md 3c, Entwurf) |
-| Screen 5 Tiefenkarte, Burn Depth Scale, Wahrscheinlichkeitsprofil, Tiefenkorridor, Pflichtsätze, Unsicherheiten | Darstellung vorhanden, nur mit Beispieldaten (`?demo=1`) |
+| Screen 5 Tiefenkarte (nur Körper, gelerntes Modell), Burn Depth Scale, Profil, Tiefenkorridor, Pflichtsätze, Unsicherheiten, Fläche im Foto → % Körperoberfläche | vorhanden; Werte Entwurf (spec.md 3d–3g) |
 | Burn Assessment Report mit Drucken / PDF | vorhanden |
 | KI-Auswertung (Claude über den Server) und echte Segmentierungsmaske | offen, nächster Schritt |
 | Regel für den Tiefenkorridor | Platzhalter (Schichten ab 10 %), Medizin-Team |
