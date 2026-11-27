@@ -55,6 +55,8 @@ Quelle(n) (Details und Grenzen in `LITERATUR.md`):
 | Sensibilität | erhalten, reduziert, aufgehoben, unklar |
 | Wundoberfläche | feucht, trocken, lederartig, unklar |
 
+**Mehrfachauswahl** (Anweisung der Teamleitung, 27.11.2026): Gemischt tiefe Verbrennungen zeigen oft mehrere Befunde nebeneinander (z. B. Wundgrund marmoriert und weißlich, Grad 2b bis 3). Deshalb kann je Merkmal mehr als ein Wert angeklickt werden. „unklar“ schließt die anderen Werte aus.
+
 Die Angaben werden mit dem Foto verrechnet, Regel siehe Abschnitt 3c.
 
 ## 3c. Verrechnung von Foto und klinischen Angaben (Entwurf)
@@ -63,6 +65,7 @@ Die Angaben werden mit dem Foto verrechnet, Regel siehe Abschnitt 3c.
 **Ablauf**
 1. Die KI liefert aus dem Foto ein Wahrscheinlichkeitsprofil über die vier Schichten (ohne Kenntnis der klinischen Angaben).
 2. Zu jeder ausgefüllten klinischen Angabe gibt es einen Passungsfaktor je Schicht (Tabelle unten). 1 = passt gut, kleinere Werte = passt weniger. „unklar“ und nicht ausgefüllte Angaben haben keinen Einfluss.
+2a. **Mehrere Werte bei einem Merkmal (ENTWURF):** Je Schicht zählt der **höchste** Passungsfaktor der angeklickten Werte. Begründung: Jeder angeklickte Befund liegt irgendwo in der Wunde vor, also bleibt jede dazu passende Tiefe möglich. Beispiel Wundgrund „marmoriert + nekrotisch“: Faktoren 0,05 · 0,3 · 1 · 1.
 3. Für jede Schicht: Fotowahrscheinlichkeit × Produkt der Faktoren. Jeder Faktor wird vorher mit **0,5 potenziert** (Dämpfung, weil die Angaben nicht unabhängig voneinander sind).
 4. Die vier Werte werden auf 100 % normiert. Keine Schicht fällt unter **1 %** (eine tiefere Schädigung wird nie ganz ausgeschlossen).
 5. Ist das Foto nicht beurteilbar, wird nichts verrechnet. Die klinischen Angaben stehen dann nur im Bericht.
@@ -90,7 +93,7 @@ Die Angaben werden mit dem Foto verrechnet, Regel siehe Abschnitt 3c.
 
 **Begründung:** Die Zuordnung folgt den Zeichen in Abschnitt 2 (Q1–Q4). Rekapillarisierung und Sensibilität sind laut Quellen die wichtigsten Unterscheidungsmerkmale zwischen oberflächlicher und tiefer Dermis und kommen nicht aus dem Foto, deshalb tragen sie viel zum Profil bei. Ein Wert wie 0,3 für „Grad 2b bei erhaltener Rekapillarisierung“ ist eine Setzung, keine Studienzahl. Die Wirkung der Regel ist **nicht gegen Patientendaten validiert**.
 
-**Offen für das Medizin-Team:** Faktoren prüfen, Dämpfung (0,5) und Untergrenze (1 %) bestätigen, ob die Zeit seit dem Unfall das Profil zusätzlich verändern soll.
+**Offen für das Medizin-Team:** Faktoren prüfen, Regel „höchster Faktor“ bei Mehrfachauswahl bestätigen, Dämpfung (0,5) und Untergrenze (1 %) bestätigen, ob die Zeit seit dem Unfall das Profil zusätzlich verändern soll.
 
 ## 3b. Dynamik der Verbrennung (wortgetreu)
 - Verbrennungen und Verbrühungen sind dynamisch: Innerhalb von 24–72 Stunden kann es zu einer Nachtiefung kommen.

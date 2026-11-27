@@ -927,15 +927,29 @@ $('klinik-form').innerHTML = VORGABEN.klinik.map((m) => `
   <fieldset class="klinik-gruppe">
     <legend>${esc(m.name)}</legend>
     <div class="chips">
-      ${m.werte.map((w) => `<label><input type="radio" name="${m.id}" value="${esc(w)}"><span>${esc(w)}</span></label>`).join('')}
+      ${m.werte.map((w) => `<label><input type="checkbox" name="${m.id}" value="${esc(w)}"><span>${esc(w)}</span></label>`).join('')}
     </div>
   </fieldset>`).join('');
-$('klinik-form').addEventListener('change', (e) => { zustand.klinik[e.target.name] = e.target.value; zeigeKlinik(); });
+// Mehrfachauswahl: gemischte Verbrennungen zeigen oft mehrere Befunde (z. B. Wundgrund marmoriert UND weißlich).
+// „unklar“ schließt die anderen Werte aus.
+const klinikWerte = (id) => zustand.klinik[id] || [];
+const klinikHat = (id, wert) => klinikWerte(id).includes(wert);
+const klinikText = (id, leer) => klinikWerte(id).join(', ') || leer;
+$('klinik-form').addEventListener('change', (e) => {
+  const t = e.target, id = t.name;
+  if (!id) return;
+  const boxen = [...$('klinik-form').querySelectorAll(`input[name="${id}"]`)];
+  if (t.checked && t.value === 'unklar') boxen.forEach((b) => { if (b !== t) b.checked = false; });
+  else if (t.checked) boxen.forEach((b) => { if (b.value === 'unklar') b.checked = false; });
+  zustand.klinik[id] = boxen.filter((b) => b.checked).map((b) => b.value);
+  if (!zustand.klinik[id].length) delete zustand.klinik[id];
+  zeigeKlinik();
+});
 $('btn-klinik-leeren').addEventListener('click', () => { $('klinik-form').reset(); zustand.klinik = {}; zeigeKlinik(); });
 function zeigeKlinik() {
-  const anzahl = VORGABEN.klinik.filter((m) => zustand.klinik[m.id]).length;
-  $('klinik-zusammenfassung').innerHTML = `Erfasst: ${anzahl} von ${VORGABEN.klinik.length}<ul>` +
-    VORGABEN.klinik.map((m) => `<li>${esc(m.name)}: <strong>${esc(zustand.klinik[m.id] || 'noch nicht angegeben')}</strong></li>`).join('') + '</ul>';
+  const anzahl = VORGABEN.klinik.filter((m) => klinikWerte(m.id).length).length;
+  $('klinik-zusammenfassung').innerHTML = `Erfasst: ${anzahl} von ${VORGABEN.klinik.length} <span class="klein">(Mehrfachauswahl möglich, z. B. bei gemischt tiefen Arealen)</span><ul>` +
+    VORGABEN.klinik.map((m) => `<li>${esc(m.name)}: <strong>${esc(klinikText(m.id, 'noch nicht angegeben'))}</strong></li>`).join('') + '</ul>';
 }
 zeigeKlinik();
 
@@ -1294,9 +1308,12 @@ function kombiniere(profilFoto, klinik) {
   const genutzt = [];
   const w = ids.map((id) => Math.max(0, Number(profilFoto[id]) || 0));
   for (const m of VORGABEN.klinik) {
-    const f = (VORGABEN.klinikFaktoren[m.id] || {})[klinik[m.id]];
-    if (!f) continue; // unklar oder keine Angabe
-    genutzt.push(`${m.name}: ${klinik[m.id]}`);
+    // Mehrere Werte (gemischte Befunde): je Schicht der höchste Passungsfaktor der gewählten Werte (spec.md 3c, ENTWURF)
+    const werte = [].concat(klinik[m.id] || []);
+    const fs = werte.map((w) => (VORGABEN.klinikFaktoren[m.id] || {})[w]).filter(Boolean);
+    if (!fs.length) continue; // unklar oder keine Angabe
+    const f = ids.map((_, i) => Math.max(...fs.map((x) => x[i])));
+    genutzt.push(`${m.name}: ${werte.join(', ')}`);
     for (let i = 0; i < ids.length; i++) w[i] *= Math.pow(f[i], VORGABEN.klinikDaempfung);
   }
   let summe = w.reduce((a, b) => a + b, 0);
@@ -1551,8 +1568,7 @@ function cdssVkof() {
   const haupt = f && zustand.mapping.gefunden ? { wert: f.vkof23, spanne: f.spanne23, foto: true,
     quelle: `automatisch aus dem Foto errechnet (${fotoRegionenText(f)}); ${zustand.mappingBestaetigt ? 'Markierung ärztlich bestätigt' : 'Markierung NICHT ärztlich bestätigt'}` } : null;
   const g3 = haupt ? Math.min(f.vkof3, haupt.wert) : null;
-  const k = zustand.klinik;
-  const klinikTief = k.wundgrund === 'nekrotisch' || k.oberflaeche === 'lederartig' || k.rekapillarisierung === 'fehlend' || k.sensibilitaet === 'aufgehoben';
+  const klinikTief = klinikHat('wundgrund', 'nekrotisch') || klinikHat('oberflaeche', 'lederartig') || klinikHat('rekapillarisierung', 'fehlend') || klinikHat('sensibilitaet', 'aufgehoben');
   // Vollschichtige Anteile: im Foto drittgradig markiert oder klinische Zeichen; sonst unklar
   const vollschicht = klinikTief || (g3 != null && g3 > 0) ? true : null;
   return { haupt, g3, vollschicht, klinikTief, foto: f };
@@ -1794,7 +1810,7 @@ function zeigeBericht() {
     <p class="klein">Bildprüfung: ${esc(pruefText)}</p>
     ${zustand.mapping && !zustand.befundIstBeispiel && b && b.beurteilbar ? mappingKarteHTML(zustand.mapping, false) : ''}
     <h3>Klinische Befundmatrix</h3>
-    <dl>${VORGABEN.klinik.map((m) => `<dt>${esc(m.name)}</dt><dd>${esc(zustand.klinik[m.id] || 'nicht angegeben')}</dd>`).join('')}</dl>
+    <dl>${VORGABEN.klinik.map((m) => `<dt>${esc(m.name)}</dt><dd>${esc(klinikText(m.id, 'nicht angegeben'))}</dd>`).join('')}</dl>
     <h3>Burn Depth Profiling</h3>
     <p style="margin:0">${esc(profilText)}</p>
     ${k ? `<p style="margin:6px 0 0">Diagnostischer Tiefenkorridor: ${esc(VORGABEN.schichten[k.von].klasse)}${k.bis !== k.von ? ' bis ' + esc(VORGABEN.schichten[k.bis].klasse) : ''} <span class="klein">(vorläufige Regel)</span></p>` : ''}
