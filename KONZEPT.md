@@ -57,7 +57,7 @@ Präklinisch und stationär: Ärztinnen und Ärzte, Notfallsanitäterinnen und N
 |---|---|
 | Ablauf mit 5 Screens und Bericht, Weiter/Zurück, Fortschrittsleiste | im Web-Prototyp vorhanden |
 | Screen 1 Patientenassessment (Alter, Geschlecht, Unfallzeitpunkt) | vorhanden |
-| Screen 2 Body Mapping (Vorder- und Rückseite, 13 Regionen) | vorhanden, mindestens eine Region nötig |
+| Screen 2 Body Mapping (Vorder- und Rückseite, 13 Regionen) mit VKOF-Schätzung (Lund und Browder, Handflächenregel) | vorhanden, mindestens eine Region nötig; VKOF-Werte Entwurf (spec.md 3f) |
 | Screen 3 Foto mit Anleitung, Hilfsrahmen, Prüfung von Auflösung, Schärfe, Belichtung; Vollständigkeit zum Bestätigen | vorhanden. Prüfwerte vorläufig, an Testbildern geprüft |
 | Screen 4 Klinische Befundmatrix | vorhanden, wird mit dem Foto verrechnet (spec.md 3c, Entwurf) |
 | Screen 5 Tiefenkarte, Burn Depth Scale, Wahrscheinlichkeitsprofil, Tiefenkorridor, Pflichtsätze, Unsicherheiten | Darstellung vorhanden, nur mit Beispieldaten (`?demo=1`) |

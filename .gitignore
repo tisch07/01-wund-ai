@@ -2,3 +2,7 @@
 node_modules
 _sicherung
 .DS_Store
+
+# Eigene Fotos des Teams: nur lokal, NIE auf GitHub (auch nicht ihre Markierungen)
+daten/privat/
+daten/markierungen/privat__*

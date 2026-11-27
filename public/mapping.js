@@ -1,0 +1,649 @@
+// Wund-AI · Burn Depth Mapping (wird von index.html und markieren.html genutzt)
+// Regeln: spec.md, Abschnitt 3d. ENTWURF, nicht validiert.
+
+/* ================================================================
+   Burn Depth Mapping: Markierung im Foto aus Pixeln und Farbunterschieden
+   (spec.md, Abschnitt 3d, ENTWURF). Alle Schwellen vorläufig, nicht validiert.
+   ================================================================ */
+const MAPPING = {
+  modell: null,      // gelernter Entscheidungsbaum, wird von modell.js gesetzt
+  kante: 360,        // Auswertung auf verkleinertem Bild
+  randAnteil: 0.08,  // Bildrand als Bezug für gesunde Haut
+  klassen: [
+    { id: 'oberflaechlich', name: 'Oberflächlich (Grad 1): gerötet, Haut intakt, keine Blasen', farbe: [143, 184, 232] },
+    { id: 'blasen',         name: 'Grad 2, Blasen: Wundgrund nicht beurteilbar, 2a und 2b nicht sicher unterscheidbar', farbe: [47, 117, 194] },
+    { id: 'weisslich',      name: 'Weißlich: dringend klinisch beurteilen (Rekapillarisierungszeit)', farbe: [190, 140, 230] },
+    { id: 'drittgradig',    name: 'Imponiert drittgradig (Grad 3)', farbe: [11, 47, 92] },
+  ],
+  schwellen: {
+    farbabstand: 14,     // Lab-Abstand zur gesunden Haut, ab dem ein Pixel als verändert gilt
+    farbabstandGlanz: 6, // kleinerer Abstand im Umkreis von Glanzpunkten
+    dunkelAbsolut: 42,   // L darunter = sehr dunkel
+    dunkelRelativ: 30,   // oder so viel dunkler als die gesunde Haut
+    weisslichHeller: 8,  // L mindestens so viel heller als die Haut ...
+    weisslichBlasser: 6, // ... und Farbsättigung mindestens so viel geringer (blasser)
+    roetung: 6,          // a mindestens so viel größer als die Haut ...
+    roetungFarbton: 10,  // ... und Farbton mindestens so viele Grad röter = gerötet (Schatten: meist < 10°)
+    hautMinL: 35,        // dunklere Pixel gelten nicht als Haut (Hintergrund)
+    hautMaxTon: 72,      // gelbere Farbtöne (Grad) gelten nicht als Haut (beige Wände, Holz)
+    bezugTonBreite: 15,  // Bezug nur aus Hautpixeln, deren Farbton so nah am Median liegt
+    bezugRotQuantil: 0.4, // gesunde Haut = die 40 % am wenigsten roten Hautpixel (und eher hell)
+    glanzUmgebung: 0.017, // Umgebung für den Glanzvergleich (Anteil der längeren Bildkante)
+    glanzKontrast: 10,   // Glanzpunkt: mindestens so viel heller als die Umgebung ...
+    glanzEntsaettigung: 6, // ... und so viel farbloser
+    glanzUmgebungRoeter: 3, // ... und die Umgebung im Mittel so viel röter (a) als gesunde Haut
+    blasenGelbTon: 8,    // Blasenflüssigkeit: Farbton mindestens so viele Grad gelber als gesunde Haut ...
+    blasenGelbSaettigung: 22, // ... und Farbsättigung so viel kräftiger (orange Haut liegt meist darunter)
+    dunkelNaheWunde: 3,  // dunkle Fläche muss so nah (Pixel) an anderen Wundbereichen liegen
+    glanzMaxFlaeche: 0.004, // größere helle Flächen zählen nicht als Glanzpunkt
+    glanzRadius: 0.04,   // Rückfall-Kreis um Glanzpunkte
+    blaseMaxFaktor: 2.5, // Blase wächst höchstens so weit (x Rückfall-Radius) von den Glanzpunkten
+    blaseTonUnterschied: 2, // Mindestunterschied im Farbton (Grad) Blasendecke vs. Umgebung  // Umkreis um Glanzpunkte (Anteil der längeren Bildkante)
+    minFlaeche: 0.003,   // kleinere Flächen werden entfernt (Anteil der Bildfläche)
+    minMarkiert: 0.015,  // weniger markierte Fläche = nichts abgrenzbar
+    aussageAnteil: 0.02, // Anteil der markierten Fläche, ab dem der Satz erscheint
+  },
+  saetze: {
+    weisslich: 'Weißlich imponierende Bereiche sollten dringend klinisch beurteilt werden (Rekapillarisierungszeit).',
+    blasen: 'Wo Blasen sichtbar sind, ist der Wundgrund auf dem Foto nicht beurteilbar. Eine sichere Unterscheidung zwischen Grad 2a und 2b ist nicht möglich.',
+  },
+};
+
+function rgbZuLab(r, g, b) {
+  const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const R = f(r), G = f(g), B = f(b);
+  const X = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047;
+  const Y = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+  const Z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883;
+  const t = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+  const fx = t(X), fy = t(Y), fz = t(Z);
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+function median(a) { const s = Float32Array.from(a).sort(); return s[Math.floor(s.length / 2)]; }
+
+function weichzeichnen(feld, w, h) { // 3x3-Mittelwert
+  const aus = new Float32Array(feld.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx >= 0 && xx < w && yy >= 0 && yy < h) { s += feld[yy * w + xx]; n++; }
+    }
+    aus[y * w + x] = s / n;
+  }
+  return aus;
+}
+
+function mehrheitsfilter(kl, w, h) { // 5x5, Werte 0..4
+  const aus = new Uint8Array(kl.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const z = [0, 0, 0, 0, 0];
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx >= 0 && xx < w && yy >= 0 && yy < h) z[kl[yy * w + xx]]++;
+    }
+    let best = 0; for (let k = 1; k < 5; k++) if (z[k] > z[best]) best = k;
+    aus[y * w + x] = best;
+  }
+  return aus;
+}
+
+function kleineFlaechenEntfernen(kl, w, h, minPx) { return flaechenFiltern(kl, w, h, (g) => g >= minPx); }
+
+// Behält nur zusammenhängende Flächen, für die behalte(größe, berührtRand, wert) wahr ist.
+function flaechenFiltern(kl, w, h, behalte) {
+  const gesehen = new Uint8Array(kl.length), stapel = [];
+  for (let s = 0; s < kl.length; s++) {
+    if (gesehen[s] || kl[s] === 0) continue;
+    const wert = kl[s], teile = [];
+    let rand = false;
+    stapel.push(s); gesehen[s] = 1;
+    while (stapel.length) {
+      const i = stapel.pop(); teile.push(i);
+      const x = i % w, y = (i - x) / w;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) rand = true;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
+        const j = yy * w + xx;
+        if (!gesehen[j] && kl[j] === wert) { gesehen[j] = 1; stapel.push(j); }
+      }
+    }
+    if (!behalte(teile.length, rand, wert, teile)) for (const i of teile) kl[i] = 0;
+  }
+  return kl;
+}
+
+// Abstand (in Schritten) jedes Pixels zum nächsten Pixel einer Maske, bis maxD.
+function abstandZu(maske, w, h, maxD) {
+  const n = w * h, dist = new Int16Array(n).fill(-1), q = new Int32Array(n);
+  let kopf = 0, ende = 0;
+  for (let i = 0; i < n; i++) if (maske[i]) { dist[i] = 0; q[ende++] = i; }
+  while (kopf < ende) {
+    const i = q[kopf++]; if (dist[i] >= maxD) continue;
+    const x = i % w, y = (i - x) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
+      const j = yy * w + xx;
+      if (dist[j] < 0) { dist[j] = dist[i] + 1; q[ende++] = j; }
+    }
+  }
+  return dist;
+}
+
+function blasenFlaeche(glanz, L, A, B, haut, w, h, gr, S) {
+  const n = w * h, zone = new Uint8Array(n);
+  const ton = (i) => Math.atan2(B[i], A[i]) * 180 / Math.PI;
+  const maxR = Math.round(gr * S.blaseMaxFaktor);
+  const dist = abstandZu(glanz, w, h, maxR + gr * 2);
+  // Farbton der Blasendecke (dicht an den Glanzpunkten) und der Umgebung (weiter weg)
+  const innen = [], aussen = [];
+  for (let i = 0; i < n; i++) {
+    if (!haut[i] || dist[i] < 0) continue;
+    if (dist[i] >= 1 && dist[i] <= Math.max(2, Math.round(gr / 2))) innen.push(ton(i));
+    else if (dist[i] >= maxR && dist[i] <= maxR + gr * 2) aussen.push(ton(i));
+  }
+  const kreis = () => { // Rückfall: Kreis um die Glanzpunkte
+    for (let i = 0; i < n; i++) if (dist[i] >= 0 && dist[i] <= gr) zone[i] = 1;
+    return zone;
+  };
+  if (innen.length < 5 || aussen.length < 5) return kreis();
+  const tInnen = median(innen), tAussen = median(aussen);
+  if (Math.abs(tInnen - tAussen) < S.blaseTonUnterschied) return kreis();
+  const grenze = (tInnen + tAussen) / 2, richtung = Math.sign(tInnen - tAussen);
+  // Von den Glanzpunkten aus über passende Pixel wachsen
+  const q = []; for (let i = 0; i < n; i++) if (glanz[i]) { zone[i] = 1; q.push(i); }
+  while (q.length) {
+    const i = q.pop(); const x = i % w, y = (i - x) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
+      const j = yy * w + xx;
+      if (zone[j] || dist[j] < 0 || dist[j] > maxR || !haut[j]) continue;
+      if ((ton(j) - grenze) * richtung > 0) { zone[j] = 1; q.push(j); }
+    }
+  }
+  // Löcher schließen / Ränder glätten
+  const glatt = mehrheitsfilter(zone, w, h);
+  for (let i = 0; i < n; i++) zone[i] = glatt[i] || glanz[i] ? 1 : 0;
+  return zone;
+}
+
+function ladeBild(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onerror = () => reject(new Error('Bildfehler'));
+    img.onload = () => resolve(img);
+    img.src = dataUrl;
+  });
+}
+
+// Größe, in der ausgewertet wird (auch die Größe der Markierungen im Markier-Werkzeug)
+function mappingGroesse(img) {
+  const f = Math.min(1, MAPPING.kante / Math.max(img.width, img.height));
+  return { w: Math.max(8, Math.round(img.width * f)), h: Math.max(8, Math.round(img.height * f)) };
+}
+
+async function berechneMapping(dataUrl) {
+  return analysiereBild(await ladeBild(dataUrl));
+}
+
+/* ================================================================
+   Gelerntes Modell (Entscheidungsbaum je Pixel), trainiert an den
+   Team-Markierungen in daten/markierungen/. Steht in modell.js.
+   Ohne Modell gelten die festen Regeln unten.
+   ================================================================ */
+const MERKMALE = ['L', 'a', 'b', 'Farbton', 'Sättigung', 'dL', 'da', 'Farbton röter', 'Sättigung mehr',
+  'Glanzzone', 'Haut', 'Helligkeit vs. Umgebung', 'Umgebung röter', 'Regel-Klasse', 'Haut-L', 'Haut-a'];
+
+function baumKlasse(knoten, m) {
+  let k = knoten;
+  while (k.f !== undefined) k = m[k.f] <= k.t ? k.l : k.r;
+  return k.k;
+}
+
+// Entscheidungsbaum lernen (CART, Gini). X: Array von Merkmalsvektoren, y: Klassen, g: Gewichte.
+function lerneBaum(X, y, g, { tiefe = 9, minBlatt = 40, stufen = 24, mtry = 0, idx0 = null } = {}) {
+  const nf = X[0].length;
+  // mtry > 0: an jedem Knoten nur eine zufällige Auswahl an Merkmalen prüfen (für den Entscheidungswald)
+  const merkmalAuswahl = () => {
+    if (!mtry || mtry >= nf) return [...Array(nf).keys()];
+    const a = [...Array(nf).keys()];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a.slice(0, mtry);
+  };
+  const blatt = (idx) => {
+    const s = [0, 0, 0, 0, 0]; for (const i of idx) s[y[i]] += g[i];
+    let k = 0; for (let c = 1; c < 5; c++) if (s[c] > s[k]) k = c;
+    return { k };
+  };
+  const gini = (s, t) => { if (t <= 0) return 0; let q = 1; for (const v of s) q -= (v / t) * (v / t); return q; };
+  const bau = (idx, d) => {
+    if (d >= tiefe || idx.length < 2 * minBlatt) return blatt(idx);
+    const ges = [0, 0, 0, 0, 0]; let tg = 0; for (const i of idx) { ges[y[i]] += g[i]; tg += g[i]; }
+    if (Math.max(...ges) / tg > 0.995) return blatt(idx);
+    let best = null; const basis = gini(ges, tg);
+    for (const f of merkmalAuswahl()) {
+      const werte = idx.map((i) => X[i][f]).sort((a, b) => a - b);
+      const kand = new Set(); for (let s = 1; s < stufen; s++) kand.add(werte[Math.floor(werte.length * s / stufen)]);
+      for (const t of kand) {
+        const li = [0, 0, 0, 0, 0]; let tl = 0, nl = 0;
+        for (const i of idx) if (X[i][f] <= t) { li[y[i]] += g[i]; tl += g[i]; nl++; }
+        if (nl < minBlatt || idx.length - nl < minBlatt) continue;
+        const re = ges.map((v, c) => v - li[c]), tr = tg - tl;
+        const gewinn = basis - (tl / tg) * gini(li, tl) - (tr / tg) * gini(re, tr);
+        if (!best || gewinn > best.gewinn) best = { f, t, gewinn };
+      }
+    }
+    if (!best || best.gewinn < 1e-4) return blatt(idx);
+    const L = [], R = []; for (const i of idx) (X[i][best.f] <= best.t ? L : R).push(i);
+    return { f: best.f, t: Math.round(best.t * 1000) / 1000, l: bau(L, d + 1), r: bau(R, d + 1) };
+  };
+  return bau(idx0 || X.map((_, i) => i), 0);
+}
+
+// Entscheidungswald: viele Bäume auf zufälligen Stichproben und Merkmalsauswahlen, Mehrheitsentscheid
+function lerneWald(X, y, g, { baeume = 25, tiefe = 10, minBlatt = 8, stufen = 16, mtry = 0 } = {}) {
+  const n = X.length, m = mtry || Math.max(2, Math.round(Math.sqrt(X[0].length)));
+  const wald = [];
+  for (let t = 0; t < baeume; t++) {
+    const idx = Array.from({ length: n }, () => Math.floor(Math.random() * n)); // Bootstrap
+    wald.push(lerneBaum(X, y, g, { tiefe, minBlatt, stufen, mtry: m, idx0: idx }));
+  }
+  return wald;
+}
+function waldKlasse(wald, v) {
+  const s = [0, 0, 0, 0, 0];
+  for (const baum of wald) s[baumKlasse(baum, v)]++;
+  return s.indexOf(Math.max(...s));
+}
+
+/* ---------- Superpixel (SLIC): Bild in farblich einheitliche Teilflächen zerlegen ---------- */
+function superpixel(L, A, B, w, h, anzahl = 400, kompakt = 12) {
+  const n = w * h, S = Math.max(4, Math.round(Math.sqrt(n / anzahl)));
+  const zentren = [];
+  for (let y = Math.floor(S / 2); y < h; y += S) for (let x = Math.floor(S / 2); x < w; x += S) {
+    const i = y * w + x; zentren.push([L[i], A[i], B[i], x, y]);
+  }
+  const lab = new Int32Array(n).fill(-1), dist = new Float32Array(n);
+  const m2 = (kompakt / S) ** 2;
+  for (let iter = 0; iter < 6; iter++) {
+    dist.fill(Infinity);
+    zentren.forEach(([l, a, b, cx, cy], k) => {
+      const x0 = Math.max(0, Math.round(cx - 2 * S)), x1 = Math.min(w, Math.round(cx + 2 * S));
+      const y0 = Math.max(0, Math.round(cy - 2 * S)), y1 = Math.min(h, Math.round(cy + 2 * S));
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const i = y * w + x;
+        const d = (L[i] - l) ** 2 + (A[i] - a) ** 2 + (B[i] - b) ** 2 + ((x - cx) ** 2 + (y - cy) ** 2) * m2;
+        if (d < dist[i]) { dist[i] = d; lab[i] = k; }
+      }
+    });
+    const summe = zentren.map(() => [0, 0, 0, 0, 0, 0]);
+    for (let i = 0; i < n; i++) {
+      const k = lab[i]; if (k < 0) continue;
+      const s = summe[k], x = i % w; s[0] += L[i]; s[1] += A[i]; s[2] += B[i]; s[3] += x; s[4] += (i - x) / w; s[5]++;
+    }
+    summe.forEach((s, k) => { if (s[5]) zentren[k] = [s[0] / s[5], s[1] / s[5], s[2] / s[5], s[3] / s[5], s[4] / s[5]]; });
+  }
+  // Zusammenhängende Teilflächen neu nummerieren, sehr kleine an den Nachbarn hängen
+  const neu = new Int32Array(n).fill(-1), minGr = Math.max(4, Math.round(S * S / 4));
+  let anzahlNeu = 0;
+  for (let s = 0; s < n; s++) {
+    if (neu[s] >= 0) continue;
+    const alt = lab[s], teile = [s], st = [s]; neu[s] = anzahlNeu;
+    let nachbar = -1;
+    while (st.length) {
+      const i = st.pop(), x = i % w, y = (i - x) / w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
+        const j = yy * w + xx;
+        if (neu[j] < 0 && lab[j] === alt) { neu[j] = anzahlNeu; st.push(j); teile.push(j); }
+        else if (neu[j] >= 0 && neu[j] !== anzahlNeu) nachbar = neu[j];
+      }
+    }
+    if (teile.length < minGr && nachbar >= 0) for (const i of teile) neu[i] = nachbar;
+    else anzahlNeu++;
+  }
+  return { lab: neu, anzahl: anzahlNeu };
+}
+
+// Merkmale je Teilfläche (aus den Pixelmerkmalen und der Nachbarschaft)
+const REGION_MERKMALE = ['L', 'a', 'b', 'Farbton', 'Sättigung', 'dL', 'da', 'Farbton röter', 'Sättigung mehr', 'Glanzzone', 'Haut',
+  'Helligkeit vs. Umgebung', 'Umgebung röter', 'Streuung L', 'Streuung a', 'Glanzpunkte', 'Regel Grad 1', 'Regel Blasen',
+  'Regel weißlich', 'Regel drittgradig', 'Größe', 'am Rand', 'Abstand zur Mitte', 'Nachbarn heller', 'Nachbarn röter',
+  'Nachbarn Farbton', 'Haut-L', 'Haut-a'];
+function regionMerkmale(sp, merkmale, regelKl, glanz, w, h) {
+  const { lab, anzahl } = sp, n = w * h;
+  const sum = Array.from({ length: anzahl }, () => new Float64Array(13)), sq = Array.from({ length: anzahl }, () => [0, 0]);
+  const zahl = new Int32Array(anzahl), gl = new Int32Array(anzahl), regel = Array.from({ length: anzahl }, () => [0, 0, 0, 0, 0]);
+  const rand = new Uint8Array(anzahl), cx = new Float64Array(anzahl), cy = new Float64Array(anzahl);
+  const nach = Array.from({ length: anzahl }, () => new Set());
+  for (let i = 0; i < n; i++) {
+    const k = lab[i], m = merkmale[i], x = i % w, y = (i - x) / w;
+    for (let f = 0; f < 13; f++) sum[k][f] += m[f];
+    sq[k][0] += m[0] * m[0]; sq[k][1] += m[1] * m[1];
+    zahl[k]++; gl[k] += glanz[i]; regel[k][regelKl[i]]++; cx[k] += x; cy[k] += y;
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) rand[k] = 1;
+    if (x + 1 < w && lab[i + 1] !== k) { nach[k].add(lab[i + 1]); nach[lab[i + 1]].add(k); }
+    if (y + 1 < h && lab[i + w] !== k) { nach[k].add(lab[i + w]); nach[lab[i + w]].add(k); }
+  }
+  const mittel = sum.map((s, k) => Array.from(s, (v) => v / Math.max(1, zahl[k])));
+  const Lr = merkmale[0][14], Ar = merkmale[0][15];
+  return mittel.map((mw, k) => {
+    const z = Math.max(1, zahl[k]);
+    const sdL = Math.sqrt(Math.max(0, sq[k][0] / z - mw[0] ** 2)), sdA = Math.sqrt(Math.max(0, sq[k][1] / z - mw[1] ** 2));
+    const nb = [...nach[k]];
+    const nbMittel = (f) => (nb.length ? nb.reduce((a, j) => a + mittel[j][f], 0) / nb.length : mw[f]);
+    return [...mw, sdL, sdA, gl[k] / z, regel[k][1] / z, regel[k][2] / z, regel[k][3] / z, regel[k][4] / z,
+      z / n, rand[k], Math.hypot(cx[k] / z / w - 0.5, cy[k] / z / h - 0.5),
+      nbMittel(0) - mw[0], nbMittel(1) - mw[1], nbMittel(3) - mw[3], Lr, Ar];
+  });
+}
+
+// Wertet ein geladenes Bild aus. schwellen kann zum Kalibrieren ersetzt werden.
+// optionen.modell: Entscheidungsbaum (Standard: MAPPING.modell, null = nur Regeln)
+// optionen.merkmale: true = Merkmale je Pixel mit zurückgeben (zum Lernen)
+function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, optionen = {}) {
+      const modell = optionen.modell !== undefined ? optionen.modell : MAPPING.modell;
+      const { w, h } = mappingGroesse(img);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+      const px = ctx.getImageData(0, 0, w, h).data;
+      const n = w * h, S = schwellen;
+
+      const L0 = new Float32Array(n), A0 = new Float32Array(n), B0 = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const lab = rgbZuLab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); L0[i] = lab[0]; A0[i] = lab[1]; B0[i] = lab[2]; }
+      const L = weichzeichnen(L0, w, h), A = weichzeichnen(A0, w, h), B = weichzeichnen(B0, w, h);
+
+      // 1. Hautähnliche Pixel (Farbton zwischen Rot und Gelb, nicht zu dunkel).
+      //    Hintergrund (dunkel, grau, Stoff) gehört nicht dazu.
+      const haut = new Uint8Array(n);
+      const C0 = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        C0[i] = Math.hypot(A0[i], B0[i]);
+        const winkel = Math.atan2(B[i], A[i]) * 180 / Math.PI;
+        // Farbton 15–80° = typische Haut; kräftiges Rot bis Magenta (-20–15°) zählt auch (starke Rötung)
+        const tonOk = (winkel > 15 && winkel < S.hautMaxTon && B[i] > 3) || (winkel > -20 && winkel <= 15 && A[i] > 15);
+        if (L[i] > S.hautMinL && A[i] > 3 && A[i] < 60 && B[i] < 55 && tonOk) haut[i] = 1;
+      }
+
+      // 2. Bezug "gesunde Haut": die weniger roten und helleren hautähnlichen Pixel.
+      //    Fallback: Bildrand, wenn kaum Haut erkannt wird.
+      let Lr, Ar, Br;
+      let hautIdx = []; for (let i = 0; i < n; i++) if (haut[i]) hautIdx.push(i);
+      // Nur die vorherrschende Hautfarbe (Farbton nahe am Median) – schließt beige Wände, Holz usw. aus
+      if (hautIdx.length > n * 0.03) {
+        const tonMed = median(hautIdx.map((i) => Math.atan2(B[i], A[i]) * 180 / Math.PI));
+        const kern = hautIdx.filter((i) => Math.abs(Math.atan2(B[i], A[i]) * 180 / Math.PI - tonMed) <= S.bezugTonBreite);
+        if (kern.length > n * 0.02) hautIdx = kern;
+      }
+      if (hautIdx.length > n * 0.03) {
+        const aSort = hautIdx.map((i) => A[i]).sort((p, q) => p - q);
+        const lSort = hautIdx.map((i) => L[i]).sort((p, q) => p - q);
+        const aGrenze = aSort[Math.floor(aSort.length * S.bezugRotQuantil)];
+        const lGrenze = lSort[Math.floor(lSort.length * 0.5)];
+        const sel = hautIdx.filter((i) => A[i] <= aGrenze && L[i] >= lGrenze);
+        const basis = sel.length > 50 ? sel : hautIdx.filter((i) => A[i] <= aGrenze);
+        Lr = median(basis.map((i) => L[i])); Ar = median(basis.map((i) => A[i])); Br = median(basis.map((i) => B[i]));
+      } else {
+        const rx = Math.max(2, Math.round(w * MAPPING.randAnteil)), ry = Math.max(2, Math.round(h * MAPPING.randAnteil));
+        const rl = [], ra = [], rb = [];
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          if (x < rx || x >= w - rx || y < ry || y >= h - ry) { const i = y * w + x; rl.push(L[i]); ra.push(A[i]); rb.push(B[i]); }
+        }
+        Lr = median(rl); Ar = median(ra); Br = median(rb);
+      }
+
+      // 3. Glanzpunkte (Hinweis auf Blasen / feuchten Wundgrund): heller UND farbloser als die
+      //    direkte Umgebung, nicht am Rand zu dunklem Hintergrund, kleine Flächen.
+      const r = Math.max(3, Math.round(Math.max(w, h) * S.glanzUmgebung));
+      const intL = new Float64Array((w + 1) * (h + 1)), intC = new Float64Array((w + 1) * (h + 1)), intD = new Float64Array((w + 1) * (h + 1)), intA = new Float64Array((w + 1) * (h + 1));
+      for (let y = 0; y < h; y++) {
+        let sL = 0, sC = 0, sD = 0, sA = 0;
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          sL += L0[i]; sC += C0[i]; sD += L0[i] < S.hautMinL ? 1 : 0; sA += A0[i];
+          const k = (y + 1) * (w + 1) + x + 1;
+          intL[k] = intL[k - w - 1] + sL; intC[k] = intC[k - w - 1] + sC; intD[k] = intD[k - w - 1] + sD; intA[k] = intA[k - w - 1] + sA;
+        }
+      }
+      const box = (arr, x0, y0, x1, y1) => arr[y1 * (w + 1) + x1] - arr[y0 * (w + 1) + x1] - arr[y1 * (w + 1) + x0] + arr[y0 * (w + 1) + x0];
+      const glanz = new Uint8Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(w, x + r + 1), y1 = Math.min(h, y + r + 1);
+        const anz = (x1 - x0) * (y1 - y0);
+        if (box(intD, x0, y0, x1, y1) > 0) continue; // dunkler Hintergrund in der Nähe
+        const mL = box(intL, x0, y0, x1, y1) / anz, mC = box(intC, x0, y0, x1, y1) / anz, mA = box(intA, x0, y0, x1, y1) / anz;
+        // Glanz auf gesunder Haut (z. B. Fingerknöchel) zählt nicht: Umgebung muss geröteter sein als gesunde Haut
+        if (L0[i] - mL > S.glanzKontrast && C0[i] < mC - S.glanzEntsaettigung && L0[i] > Lr - 10 && mA > Ar + S.glanzUmgebungRoeter) glanz[i] = 1;
+      }
+      flaechenFiltern(glanz, w, h, (g) => g <= n * S.glanzMaxFlaeche);
+      // Blasenfläche: von den Glanzpunkten aus wachsen, solange der Farbton dem der Blasendecke
+      // entspricht (die Blase hat meist einen anderen Farbton als die gerötete Haut drumherum).
+      const gr = Math.max(2, Math.round(Math.max(w, h) * S.glanzRadius));
+      const glanzZone = blasenFlaeche(glanz, L, A, B, haut, w, h, gr, S);
+
+      // 4. Einteilung: 0 nichts, 1 oberflächlich, 2 Blasen, 3 weißlich, 4 drittgradig
+      //    Rötung wird am FARBTON gemessen, nicht an der Helligkeit: Schatten machen Haut
+      //    dunkler, verschieben den Farbton aber kaum. Gerötete Haut ist deutlich "röter" im Farbton.
+      const tonRef = Math.atan2(Br, Ar) * 180 / Math.PI;
+      const cRef = Math.hypot(Ar, Br);
+      let kl = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        const dL = L[i] - Lr, dA = A[i] - Ar, dB = B[i] - Br;
+        const dE = Math.sqrt(dL * dL + dA * dA + dB * dB);
+        const tonDiff = tonRef - Math.atan2(B[i], A[i]) * 180 / Math.PI; // > 0 = röter als gesunde Haut
+        if (L[i] < Math.min(Lr - S.dunkelRelativ, S.dunkelAbsolut)) { kl[i] = 4; continue; }
+        if (glanzZone[i] && haut[i] && dE >= S.farbabstandGlanz) { kl[i] = 2; continue; }
+        // Gelblich-durchscheinende Blasenflüssigkeit: deutlich gelber UND kräftiger gefärbt als gesunde Haut
+        const Ci = Math.hypot(A[i], B[i]);
+        const tonI = tonRef - tonDiff;
+        if (L[i] > S.hautMinL && tonDiff <= -S.blasenGelbTon && tonI < 80 && Ci > cRef + S.blasenGelbSaettigung && L[i] > Lr - 25) { kl[i] = 2; continue; }
+        if (dL > S.weisslichHeller && Math.hypot(A[i], B[i]) < cRef - S.weisslichBlasser && L[i] > S.hautMinL) kl[i] = 3;
+        else if (haut[i] && tonDiff >= S.roetungFarbton && dA > S.roetung) kl[i] = 1;
+      }
+
+      // 5. Merkmale je Pixel für das gelernte Modell (Reihenfolge wie MERKMALE)
+      let merkmale = null, regionen = null;
+      const istWald = !!(modell && modell.art === 'wald');
+      if (modell || optionen.merkmale || optionen.regionen) {
+        merkmale = new Array(n);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(w, x + r + 1), y1 = Math.min(h, y + r + 1);
+          const anz = (x1 - x0) * (y1 - y0);
+          const Ci = Math.hypot(A[i], B[i]), ton = Math.atan2(B[i], A[i]) * 180 / Math.PI;
+          merkmale[i] = [L[i], A[i], B[i], ton, Ci, L[i] - Lr, A[i] - Ar, tonRef - ton, Ci - cRef,
+            glanzZone[i], haut[i], L0[i] - box(intL, x0, y0, x1, y1) / anz, box(intA, x0, y0, x1, y1) / anz - Ar, kl[i], Lr, Ar];
+        }
+        if (istWald || optionen.regionen) {
+          // Teilflächen (Superpixel) bilden und je Fläche Merkmale sammeln
+          const sp = superpixel(L, A, B, w, h, (modell && modell.superpixel) || 400);
+          regionen = { lab: sp.lab, anzahl: sp.anzahl, X: regionMerkmale(sp, merkmale, kl, glanz, w, h) };
+        }
+        if (istWald) {
+          // Entscheidungswald entscheidet je Teilfläche über die Klasse
+          const kr = regionen.X.map((v) => waldKlasse(modell.baeume, v));
+          // regelSonderklassen: Blasen, weißlich, drittgradig aus den Farbregeln bleiben erhalten
+          for (let i = 0; i < n; i++) if (!(modell.regelSonderklassen && kl[i] >= 2)) kl[i] = kr[regionen.lab[i]];
+        } else if (modell && modell.nurRoetung) {
+          // Mischform: Blasen, weißlich, drittgradig aus den Regeln; das Modell entscheidet nur "gerötet oder nicht"
+          for (let i = 0; i < n; i++) if (kl[i] < 2) kl[i] = baumKlasse(modell.baum, merkmale[i]) === 1 ? 1 : 0;
+        } else if (modell) {
+          for (let i = 0; i < n; i++) kl[i] = baumKlasse(modell.baum || modell, merkmale[i]);
+        }
+      }
+      kl = mehrheitsfilter(kl, w, h);
+      // Kleine Flächen entfernen. Dunkle oder weißliche Flächen, die den Bildrand berühren,
+      // gelten als Hintergrund (die Wunde soll vollständig im Bild sein).
+      const minPx = Math.round(n * S.minFlaeche);
+      kl = flaechenFiltern(kl, w, h, (g, rand, wert) => g >= minPx && !(rand && (wert >= 2)));
+      // Dunkle Flächen nur behalten, wenn sie an andere Wundbereiche grenzen (sonst Schatten, Haare, Gegenstände)
+      const nahWunde = new Uint8Array(n);
+      for (let i = 0; i < n; i++) if (kl[i] >= 1 && kl[i] <= 3) nahWunde[i] = 1;
+      const abstWunde = abstandZu(nahWunde, w, h, S.dunkelNaheWunde);
+      kl = flaechenFiltern(kl, w, h, (g, rand, wert, teile) => wert !== 4 || teile.some((i) => abstWunde[i] >= 0));
+
+      const zaehler = [0, 0, 0, 0, 0];
+      for (let i = 0; i < n; i++) zaehler[kl[i]]++;
+      const markiert = n - zaehler[0];
+      const gefunden = markiert / n >= S.minMarkiert;
+
+      if (!gefunden) kl.fill(0);
+      return {
+        w, h, gefunden, klassen: kl, bezug: { L: Lr, a: Ar, b: Br },
+        anteile: [1, 2, 3, 4].map((k) => (markiert ? zaehler[k] / markiert : 0)),
+        markiertAnteil: markiert / n,
+        overlay: mitOverlay ? klassenBild(kl, w, h, 140) : null,
+        merkmale: optionen.merkmale ? merkmale : undefined,
+        regionen: optionen.regionen ? regionen : undefined,
+      };
+}
+
+// Klassenfeld als durchsichtiges PNG (für die Anzeige über dem Foto)
+function klassenBild(kl, w, h, alpha) {
+  const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
+  const octx = oc.getContext('2d'); const od = octx.createImageData(w, h);
+  for (let i = 0; i < kl.length; i++) {
+    if (kl[i] === 0) continue;
+    const farbe = MAPPING.klassen[kl[i] - 1].farbe;
+    od.data[i * 4] = farbe[0]; od.data[i * 4 + 1] = farbe[1]; od.data[i * 4 + 2] = farbe[2]; od.data[i * 4 + 3] = alpha;
+  }
+  octx.putImageData(od, 0, 0);
+  return oc.toDataURL('image/png');
+}
+
+/* ================================================================
+   KI-Segmentierung mit Claude (über den Server, /api/segmentierung)
+   1. Claude zeichnet Umrisse je Klasse (optional mit Team-Beispielen als Muster)
+   2. optional zweite Runde: Claude prüft die eigene Markierung auf dem Foto
+   3. Kanten werden an die echten Farbgrenzen im Bild angelegt
+   ================================================================ */
+const KI_KLASSEN = ['oberflaechlich', 'blasen', 'weisslich', 'drittgradig']; // = Klasse 1..4
+const KI = { maxKante: 1024, band: 0.02, verfeinern: true, zweiteRunde: false };
+
+// Bild verkleinert als JPEG (für die KI)
+function bildAlsJpeg(img, maxKante = KI.maxKante) {
+  const f = Math.min(1, maxKante / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+// Foto mit farbiger Markierung (für Team-Beispiele und die Prüfrunde)
+function markierungAlsJpeg(img, kl, w, h, maxKante = KI.maxKante) {
+  const f = Math.min(1, maxKante / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
+  const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, c.width, c.height);
+  const m = document.createElement('canvas'); m.width = w; m.height = h;
+  const mctx = m.getContext('2d'); const d = mctx.createImageData(w, h);
+  for (let i = 0; i < kl.length; i++) {
+    if (!kl[i]) continue;
+    const fb = MAPPING.klassen[kl[i] - 1].farbe;
+    d.data[i * 4] = fb[0]; d.data[i * 4 + 1] = fb[1]; d.data[i * 4 + 2] = fb[2]; d.data[i * 4 + 3] = 150;
+  }
+  mctx.putImageData(d, 0, 0);
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(m, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+// Claude-Umrisse (0..1000) in ein Klassenfeld w x h umwandeln. Reihenfolge = Vorrang.
+function kiKlassenfeld(flaechen, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const kl = new Uint8Array(w * h);
+  for (let k = 1; k <= 4; k++) {
+    ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#000';
+    let gibt = false;
+    for (const f of flaechen) {
+      if (f.klasse !== KI_KLASSEN[k - 1]) continue;
+      ctx.beginPath(); f.punkte.forEach(([x, y], j) => (j ? ctx.lineTo : ctx.moveTo).call(ctx, x / 1000 * w, y / 1000 * h));
+      ctx.closePath(); ctx.fill(); gibt = true;
+    }
+    if (!gibt) continue;
+    const d = ctx.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < kl.length; i++) if (d[i * 4 + 3] >= 128) kl[i] = k;
+  }
+  return kl;
+}
+
+// Kanten an Farbgrenzen anlegen: In einem schmalen Band um jeden Rand entscheidet,
+// ob ein Pixel farblich eher zur Fläche (innen) oder zur Umgebung (außen) passt.
+function kantenVerfeinern(kl, img, w, h, bandAnteil = KI.band) {
+  const n = w * h, band = Math.max(2, Math.round(Math.max(w, h) * bandAnteil));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const L0 = new Float32Array(n), A0 = new Float32Array(n), B0 = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const l = rgbZuLab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); L0[i] = l[0]; A0[i] = l[1]; B0[i] = l[2]; }
+  const L = weichzeichnen(L0, w, h), A = weichzeichnen(A0, w, h), B = weichzeichnen(B0, w, h);
+  const aus = kl.slice();
+  for (let k = 1; k <= 4; k++) {
+    const innen = new Uint8Array(n), aussen = new Uint8Array(n);
+    let anzahl = 0;
+    for (let i = 0; i < n; i++) { if (kl[i] === k) { innen[i] = 1; anzahl++; } else aussen[i] = 1; }
+    if (anzahl < 20) continue;
+    const dInnen = abstandZu(innen, w, h, band * 2), dAussen = abstandZu(aussen, w, h, band * 2);
+    // Farbe der Fläche (Kern) und der Umgebung (Ring außen)
+    const kern = [], ring = [];
+    for (let i = 0; i < n; i++) {
+      if (innen[i] && dAussen[i] > band) kern.push(i);
+      else if (aussen[i] && dInnen[i] > band && dInnen[i] <= band * 2) ring.push(i);
+    }
+    const kernIdx = kern.length > 20 ? kern : Array.from({ length: n }, (_, i) => i).filter((i) => innen[i]);
+    if (!ring.length) continue;
+    const med = (idx) => [median(idx.map((i) => L[i])), median(idx.map((i) => A[i])), median(idx.map((i) => B[i]))];
+    const fi = med(kernIdx), fa = med(ring);
+    // Klasse der Umgebung (z. B. Rötung rund um eine Blase) – dorthin fällt ein Randpixel zurück
+    const zr = [0, 0, 0, 0, 0]; for (const i of ring) zr[kl[i]]++;
+    const ringKlasse = zr.indexOf(Math.max(...zr));
+    const abst = (i, f) => (L[i] - f[0]) ** 2 + (A[i] - f[1]) ** 2 + (B[i] - f[2]) ** 2;
+    for (let i = 0; i < n; i++) {
+      const imBand = (innen[i] && dAussen[i] >= 0 && dAussen[i] <= band) || (aussen[i] && dInnen[i] >= 0 && dInnen[i] <= band);
+      if (!imBand) continue;
+      const zuInnen = abst(i, fi) < abst(i, fa);
+      if (zuInnen && aus[i] < k) aus[i] = k;            // Fläche wächst bis zur Farbgrenze
+      else if (!zuInnen && aus[i] === k && kl[i] === k) aus[i] = ringKlasse; // Fläche schrumpft
+    }
+  }
+  return aus;
+}
+
+// Ergebnis in dieselbe Form wie analysiereBild bringen
+function kiErgebnis(kl, w, h, mitOverlay = true, hinweise = []) {
+  kl = mehrheitsfilter(kl, w, h);
+  kl = kleineFlaechenEntfernen(kl, w, h, Math.round(w * h * 0.001));
+  const z = [0, 0, 0, 0, 0]; for (const v of kl) z[v]++;
+  const markiert = w * h - z[0];
+  return {
+    w, h, klassen: kl, quelle: 'ki', hinweise,
+    gefunden: markiert / (w * h) >= MAPPING.schwellen.minMarkiert,
+    anteile: [1, 2, 3, 4].map((k) => (markiert ? z[k] / markiert : 0)),
+    markiertAnteil: markiert / (w * h),
+    overlay: mitOverlay ? klassenBild(kl, w, h, 140) : null,
+  };
+}
+
+// Ganze KI-Segmentierung für ein geladenes Bild.
+// beispiele: [{ foto: dataUrl, markierung: dataUrl }] (Team-Muster, optional)
+async function kiSegmentierung(img, { beispiele = [], zweiteRunde = KI.zweiteRunde, verfeinern = KI.verfeinern, mitOverlay = true } = {}) {
+  const { w, h } = mappingGroesse(img);
+  const anfrage = async (zusatz) => {
+    const r = await fetch('/api/segmentierung', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bild: bildAlsJpeg(img), beispiele, ...zusatz }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.fehler || 'KI-Segmentierung fehlgeschlagen');
+    return d;
+  };
+  let d = await anfrage({});
+  let kl = kiKlassenfeld(d.flaechen, w, h);
+  if (zweiteRunde && d.beurteilbar) {
+    d = await anfrage({ vorher: { overlay: markierungAlsJpeg(img, kl, w, h), flaechen: d.flaechen } });
+    kl = kiKlassenfeld(d.flaechen, w, h);
+  }
+  if (!d.beurteilbar) kl.fill(0);
+  if (verfeinern) kl = kantenVerfeinern(kl, img, w, h);
+  return { ...kiErgebnis(kl, w, h, mitOverlay, d.hinweise), roh: d };
+}

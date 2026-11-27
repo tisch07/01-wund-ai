@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wund-AI · Markier-Werkzeug</title>
+<style>
+  :root {
+    --blau: #0B5CAD; --blau-dunkel: #083F78; --blau-hell: #E8F1FB;
+    --hg: #F5F8FC; --text: #13233A; --rand: #c9d6e6; --grau: #5b6b80;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--hg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .hinweis { background: #fff6d6; color: #5a4300; text-align: center; padding: 6px 12px; font-size: 0.85rem; }
+  .fehler { background: #fde8e8; color: #7a1010; padding: 14px 16px; border-radius: 10px; margin: 16px; font-weight: 600; }
+  header { padding: 12px 16px 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+  h1 { margin: 0; color: var(--blau-dunkel); font-size: 1.3rem; }
+  h2 { color: var(--blau-dunkel); font-size: 1.05rem; margin: 0 0 8px; }
+  .klein { font-size: 0.85rem; color: var(--grau); }
+  main { padding: 0 16px 40px; max-width: 1300px; margin: 0 auto; }
+  .karte { background: #fff; border: 1px solid var(--rand); border-radius: 10px; padding: 12px; margin-top: 12px; }
+  .reihe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn { background: var(--blau); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; min-height: 40px; }
+  .btn:hover { background: var(--blau-dunkel); }
+  .btn.zweit { background: #fff; color: var(--blau); border: 1px solid var(--blau); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .werkzeug { display: inline-flex; align-items: center; gap: 6px; border: 2px solid var(--rand); background: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; min-height: 40px; }
+  .werkzeug.aktiv { border-color: var(--blau); background: var(--blau-hell); font-weight: 600; }
+  .werkzeug i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.25); display: inline-block; }
+  kbd { font: 11px ui-monospace, Consolas, monospace; border: 1px solid var(--rand); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; color: var(--grau); }
+  .layout { display: grid; grid-template-columns: 230px 1fr; gap: 12px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .liste { max-height: 72vh; overflow-y: auto; display: grid; gap: 4px; }
+  @media (max-width: 900px) { .liste { max-height: 200px; } }
+  .liste button { display: flex; gap: 8px; align-items: center; border: 2px solid transparent; background: var(--hg); border-radius: 6px; padding: 3px; cursor: pointer; font-size: 0.78rem; text-align: left; color: var(--text); }
+  .liste button.aktiv { border-color: var(--blau); background: var(--blau-hell); }
+  .liste img { width: 44px; height: 34px; object-fit: cover; border-radius: 4px; flex: none; }
+  .liste .st { margin-left: auto; padding-right: 4px; font-weight: 700; }
+  .st.fertig { color: var(--blau); } .st.teil { color: #8a6d00; }
+  .flaechen { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin-top: 10px; }
+  @media (max-width: 760px) { .flaechen { grid-template-columns: 1fr; } }
+  .flaeche h3 { margin: 0 0 6px; font-size: 0.95rem; }
+  .leinwand { position: relative; width: 100%; touch-action: none; }
+  .leinwand canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .leinwand canvas.oben { position: absolute; left: 0; top: 0; }
+  #mal { cursor: crosshair; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { border-bottom: 1px solid var(--rand); padding: 6px 8px; text-align: left; }
+  th { color: var(--blau-dunkel); }
+  textarea { width: 100%; min-height: 120px; font: 12px/1.4 ui-monospace, Consolas, monospace; border: 1px solid var(--rand); border-radius: 8px; padding: 8px; }
+  .versteckt { display: none !important; }
+  input[type=range] { width: 120px; vertical-align: middle; }
+  #speicher { font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="hinweis">Werkzeug für das Team · Bilder aus <code>daten/</code> · Markierungen werden automatisch in <code>daten/markierungen/</code> gespeichert · 🔒 = eigene Fotos in <code>daten/privat/</code>, bleiben nur auf diesem Rechner (nicht auf GitHub)</div>
+<div id="falsch-geoeffnet" class="fehler versteckt">
+  Das Werkzeug wurde als Datei geöffnet und kann so nicht arbeiten. Bitte den Server starten
+  (<code>node --env-file=.env server.js</code>) und im Browser <a href="http://localhost:3000/markieren.html">http://localhost:3000/markieren.html</a> öffnen.
+</div>
+<header>
+  <h1>Markier-Werkzeug</h1>
+  <span class="klein" id="fortschritt"></span>
+  <span class="klein" id="speicher"></span>
+  <span class="klein" id="meldung" role="status" style="color:var(--blau-dunkel);font-weight:600"></span>
+</header>
+
+<main>
+  <div class="layout">
+    <section class="karte">
+      <h2>Bilder</h2>
+      <label class="klein"><input type="checkbox" id="nur-offen"> nur offene zeigen</label>
+      <div class="liste" id="liste" style="margin-top:6px"></div>
+    </section>
+
+    <section class="karte">
+      <div class="reihe" id="werkzeuge"></div>
+      <div class="reihe" style="margin-top:8px">
+        <span class="werkzeug" id="art-pinsel" role="button" tabindex="0">Pinsel <kbd>B</kbd></span>
+        <span class="werkzeug" id="art-stab" role="button" tabindex="0">Zauberstab (Fläche füllen) <kbd>W</kbd></span>
+        <span class="werkzeug" id="art-poly" role="button" tabindex="0">Polygon <kbd>P</kbd></span>
+        <label class="klein">Pinsel <input type="range" id="pinsel" min="1" max="40" value="8"> <kbd>[</kbd><kbd>]</kbd></label>
+        <label class="klein">Toleranz <input type="range" id="toleranz" min="3" max="40" value="12"></label>
+      </div>
+      <div class="reihe" style="margin-top:8px">
+        <button class="btn zweit" id="btn-rueck" type="button">Rückgängig <kbd>Z</kbd></button>
+        <button class="btn zweit" id="btn-uebernehmen" type="button">App-Vorschlag übernehmen <kbd>V</kbd></button>
+        <button class="btn zweit" id="btn-leeren" type="button">Alles löschen</button>
+        <button class="btn" id="btn-fertig" type="button">Fertig &amp; nächstes Bild <kbd>Enter</kbd></button>
+        <button class="btn zweit" id="btn-zurueck" type="button">◀ <kbd>←</kbd></button>
+        <button class="btn zweit" id="btn-vor" type="button"><kbd>→</kbd> ▶</button>
+      </div>
+      <label class="klein" style="display:block;margin-top:6px"><input type="checkbox" id="mit-vorschlag" checked> Neue Bilder mit App-Vorschlag beginnen (nur noch korrigieren)</label>
+      <div class="flaechen">
+        <div class="flaeche">
+          <h3 id="titel-bild">Eure Markierung</h3>
+          <div class="leinwand"><canvas id="bild"></canvas><canvas id="mal" class="oben"></canvas><canvas id="hilfe" class="oben" style="pointer-events:none"></canvas></div>
+          <p class="klein" id="poly-hinweis" style="margin:4px 0 0"></p>
+        </div>
+        <div class="flaeche">
+          <h3 id="titel-vorschlag">App-Vorschlag (Farbanalyse)</h3>
+          <div class="reihe" style="margin-bottom:6px">
+            <button class="btn zweit" id="btn-ki" type="button">KI-Vorschlag holen <kbd>K</kbd></button>
+            <label class="klein"><input type="checkbox" id="zeige-ki" disabled> KI-Vorschlag anzeigen</label>
+          </div>
+          <div class="leinwand"><canvas id="bild2"></canvas><canvas id="vorschlag" class="oben"></canvas></div>
+          <p class="klein" id="bild-wertung"></p>
+          <p class="klein">Tasten: <kbd>1</kbd>–<kbd>4</kbd> Klasse · <kbd>0</kbd>/<kbd>E</kbd> Radierer · <kbd>B</kbd> Pinsel · <kbd>W</kbd> Zauberstab · <kbd>P</kbd> Polygon (Punkte klicken, Doppelklick/<kbd>Enter</kbd>/Klick auf ersten Punkt schließt, <kbd>Backspace</kbd> letzter Punkt weg, <kbd>Esc</kbd> abbrechen) · <kbd>Z</kbd> rückgängig · <kbd>V</kbd> Vorschlag · <kbd>Enter</kbd> fertig &amp; weiter · <kbd>←</kbd><kbd>→</kbd> blättern</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="karte">
+    <h2>Vergleich über alle fertig markierten Bilder</h2>
+    <div class="reihe"><button class="btn zweit" id="btn-vergleich" type="button">Vergleich berechnen</button><span class="klein" id="vergleich-status"></span></div>
+    <div id="vergleich" class="klein" style="margin-top:8px"></div>
+  </section>
+
+  <section class="karte">
+    <h2>KI (Claude) an euren Markierungen messen</h2>
+    <p class="klein" style="margin-top:0">Schickt jedes fertig markierte Bild an Claude und vergleicht Claudes Markierung mit eurer. 🔒 eigene Fotos werden <strong>nicht</strong> an die KI geschickt. Bis zu 3 eurer Bilder werden als Muster mitgeschickt und dafür nicht mitgemessen. Kostet pro Bild eine Anfrage (mit zweiter Runde zwei).</p>
+    <div class="reihe">
+      <label class="klein"><input type="checkbox" id="ki-beispiele" checked> Team-Beispiele als Muster</label>
+      <label class="klein"><input type="checkbox" id="ki-runde2"> zweite Runde (Claude prüft sich selbst)</label>
+      <label class="klein"><input type="checkbox" id="ki-verfeinern" checked> Kanten an Farbgrenzen anlegen</label>
+    </div>
+    <div class="reihe" style="margin-top:8px">
+      <button class="btn" id="btn-ki-messen" type="button">KI messen</button>
+      <span class="klein" id="ki-status"></span>
+    </div>
+    <div id="ki-ergebnis" class="klein" style="margin-top:8px"></div>
+  </section>
+
+  <section class="karte">
+    <h2>Farbschwellen abstimmen</h2>
+    <p class="klein" style="margin-top:0">Probiert für jede Schwelle mehrere Werte und behält den, bei dem die App euren fertigen Markierungen am nächsten kommt. Mindestens 10 Bilder empfohlen.</p>
+    <div class="reihe">
+      <button class="btn" id="btn-kalibrieren" type="button">Abstimmen starten</button>
+      <span class="klein" id="kalib-status"></span>
+    </div>
+    <div id="kalib-ergebnis" class="versteckt">
+      <div id="kalib-tabelle" style="margin-top:10px"></div>
+      <div class="reihe" style="margin-top:10px"><button class="btn zweit" id="btn-kalib-anwenden" type="button">In diesem Werkzeug anwenden</button></div>
+      <p class="klein">Zum dauerhaften Übernehmen Claude Bescheid geben (die Markierungen liegen schon in <code>daten/markierungen/</code>) oder diese Werte in <code>public/mapping.js</code> eintragen:</p>
+      <textarea id="kalib-text" readonly></textarea>
+    </div>
+  </section>
+</main>
+
+<script src="mapping.js"></script>
+<script src="modell.js"></script>
+<script>
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+if (typeof MAPPING === 'undefined' || location.protocol === 'file:' || location.protocol === 'data:') {
+  $('falsch-geoeffnet').classList.remove('versteckt');
+  document.querySelector('main').classList.add('versteckt');
+  return;
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[z]));
+const KLASSEN = [{ id: 0, name: 'Radierer', farbe: [255, 255, 255] }]
+  .concat(MAPPING.klassen.map((k, i) => ({ id: i + 1, name: k.name.split(':')[0], farbe: k.farbe })));
+const prozent = (x) => (x == null ? '–' : Math.round(x * 100) + ' %');
+
+let liste = [];          // { pfad, status: null|'teil'|'fertig' }
+let aktiv = -1;
+let b = null;            // aktuelles Bild: { pfad, img, w, h, label, fertig, vorschlag, lab }
+let klasse = 1, art = 'pinsel', rueck = [];
+const cache = new Map(); // pfad -> geladene Bilddaten
+
+/* ---------- Kodierung ---------- */
+function rleKodieren(a) {
+  const t = []; let v = a[0], z = 0;
+  for (let i = 0; i < a.length; i++) { if (a[i] === v) z++; else { t.push(v + ':' + z); v = a[i]; z = 1; } }
+  t.push(v + ':' + z); return t.join(',');
+}
+function rleDekodieren(s, n) {
+  const a = new Uint8Array(n); let p = 0;
+  for (const t of s.split(',')) { const [v, z] = t.split(':').map(Number); a.fill(v, p, p + z); p += z; }
+  return a;
+}
+
+/* ---------- Speichern im Projekt (automatisch) ---------- */
+let speicherTimer = null;
+function speichernBald() {
+  if (!b) return;
+  $('speicher').textContent = 'Speichert …';
+  clearTimeout(speicherTimer);
+  const ziel = b;
+  speicherTimer = setTimeout(() => speichern(ziel), 500);
+}
+async function speichern(x) {
+  try {
+    const r = await fetch('/api/markierung', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pfad: x.pfad, w: x.w, h: x.h, kante: MAPPING.kante, fertig: x.fertig, rle: rleKodieren(x.label) }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).fehler || 'Fehler');
+    $('speicher').textContent = '✓ gespeichert';
+    const e = liste.find((y) => y.pfad === x.pfad);
+    if (e) { e.status = x.fertig ? 'fertig' : (x.label.some((v) => v) ? 'teil' : null); zeigeListe(); }
+  } catch (err) { $('speicher').textContent = '⚠ Nicht gespeichert: ' + err.message; }
+}
+
+/* ---------- Bilderliste ---------- */
+async function ladeListe() {
+  const d = await (await fetch('/api/testbilder')).json();
+  liste = d.bilder.map((x) => ({ pfad: x.pfad, status: x.markierung ? (x.markierung.fertig ? 'fertig' : 'teil') : null }));
+  zeigeListe();
+  const erstes = liste.findIndex((x) => x.status !== 'fertig');
+  if (liste.length) waehle(erstes >= 0 ? erstes : 0);
+}
+function zeigeListe() {
+  const nurOffen = $('nur-offen').checked;
+  $('liste').innerHTML = '';
+  liste.forEach((x, i) => {
+    if (nurOffen && x.status === 'fertig' && i !== aktiv) return;
+    const k = document.createElement('button'); k.type = 'button'; if (i === aktiv) k.className = 'aktiv';
+    const name = x.pfad.split('/').slice(-2).join('/');
+    const privat = x.pfad.startsWith('privat/');
+    k.innerHTML = `<img src="/daten/${encodeURI(x.pfad)}" alt="" loading="lazy"><span>${privat ? '🔒 ' : ''}${esc(name)}${privat ? '<br><span class="klein">nur lokal</span>' : ''}</span><span class="st ${x.status || ''}">${x.status === 'fertig' ? '✓' : x.status === 'teil' ? '…' : ''}</span>`;
+    k.addEventListener('click', () => waehle(i));
+    $('liste').appendChild(k);
+  });
+  const fertig = liste.filter((x) => x.status === 'fertig').length;
+  $('fortschritt').textContent = `${fertig} von ${liste.length} Bildern fertig markiert`;
+  const akt = $('liste').querySelector('.aktiv'); if (akt) akt.scrollIntoView({ block: 'nearest' });
+}
+$('nur-offen').addEventListener('change', zeigeListe);
+
+async function ladeBilddaten(pfad) {
+  if (cache.has(pfad)) return cache.get(pfad);
+  const img = await ladeBild('/daten/' + encodeURI(pfad));
+  const { w, h } = mappingGroesse(img);
+  const x = { pfad, img, w, h, label: new Uint8Array(w * h), fertig: false, vorschlag: null, lab: null, gespeichert: false };
+  try {
+    const r = await fetch('/api/markierung?pfad=' + encodeURIComponent(pfad));
+    if (r.ok) { const d = await r.json(); if (d && d.rle && d.w === w && d.h === h) { x.label = rleDekodieren(d.rle, w * h); x.fertig = !!d.fertig; x.gespeichert = true; } }
+  } catch { /* keine Markierung */ }
+  cache.set(pfad, x);
+  return x;
+}
+function brauchtVorschlag(x) { if (!x.vorschlag) x.vorschlag = analysiereBild(x.img, MAPPING.schwellen, false); return x.vorschlag; }
+function brauchtLab(x) {
+  if (x.lab) return x.lab;
+  const c = document.createElement('canvas'); c.width = x.w; c.height = x.h;
+  const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(x.img, 0, 0, x.w, x.h);
+  const px = ctx.getImageData(0, 0, x.w, x.h).data, n = x.w * x.h;
+  const L = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const l = rgbZuLab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); L[i] = l[0]; A[i] = l[1]; B[i] = l[2]; }
+  x.lab = { L: weichzeichnen(L, x.w, x.h), A: weichzeichnen(A, x.w, x.h), B: weichzeichnen(B, x.w, x.h) };
+  return x.lab;
+}
+
+async function waehle(i) {
+  if (i < 0 || i >= liste.length) return;
+  aktiv = i; rueck = [];
+  $('titel-bild').textContent = 'Eure Markierung · lädt …';
+  b = await ladeBilddaten(liste[i].pfad);
+  if (aktiv !== i) return;
+  brauchtVorschlag(b);
+  if (!b.gespeichert && !b.label.some((v) => v) && $('mit-vorschlag').checked) b.label = b.vorschlag.klassen.slice();
+  for (const id of ['bild', 'bild2']) { const c = $(id); c.width = b.w; c.height = b.h; c.getContext('2d').drawImage(b.img, 0, 0, b.w, b.h); }
+  for (const id of ['mal', 'vorschlag', 'hilfe']) { const c = $(id); c.width = b.w; c.height = b.h; }
+  polyAbbrechen();
+  $('titel-bild').textContent = 'Eure Markierung · ' + liste[i].pfad + (b.fertig ? ' · ✓ fertig' : '');
+  zeichneMarkierung(); zeichneVorschlag(); zeigeListe();
+  // nächstes Bild schon vorladen
+  const n = liste[i + 1]; if (n) ladeBilddaten(n.pfad).then(brauchtVorschlag).catch(() => {});
+}
+
+/* ---------- Werkzeuge ---------- */
+function setzeKlasse(id) {
+  klasse = id;
+  document.querySelectorAll('#werkzeuge .werkzeug').forEach((x) => x.classList.toggle('aktiv', Number(x.dataset.k) === id));
+}
+KLASSEN.forEach((k) => {
+  const t = document.createElement('button'); t.type = 'button'; t.className = 'werkzeug'; t.dataset.k = k.id;
+  t.innerHTML = `<i style="background:rgb(${k.farbe.join(',')})"></i>${esc(k.name)} <kbd>${k.id === 0 ? 'E' : k.id}</kbd>`;
+  t.addEventListener('click', () => setzeKlasse(k.id));
+  $('werkzeuge').appendChild(t);
+});
+function setzeArt(a) {
+  if (art === 'poly' && a !== 'poly') polyAbbrechen();
+  art = a;
+  $('art-pinsel').classList.toggle('aktiv', a === 'pinsel');
+  $('art-stab').classList.toggle('aktiv', a === 'stab');
+  $('art-poly').classList.toggle('aktiv', a === 'poly');
+  polyHinweis();
+}
+$('art-pinsel').addEventListener('click', () => setzeArt('pinsel'));
+$('art-stab').addEventListener('click', () => setzeArt('stab'));
+$('art-poly').addEventListener('click', () => setzeArt('poly'));
+
+/* ---------- Polygon ---------- */
+let poly = [];      // Punkte in Bildkoordinaten (Markierungsauflösung, Kommazahlen)
+let polyMaus = null;
+function polyHinweis() {
+  $('poly-hinweis').textContent = art !== 'poly' ? ''
+    : poly.length === 0 ? 'Polygon: Punkte entlang des Wundrands anklicken.'
+    : `Polygon: ${poly.length} Punkt(e). Schließen mit Doppelklick, Enter oder Klick auf den ersten Punkt. Esc bricht ab.`;
+}
+function zeichnePoly() {
+  const c = $('hilfe'); const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (!poly.length || !b) return;
+  const f = KLASSEN[klasse].farbe, s = Math.max(1, b.w / 360);
+  ctx.lineWidth = 1.5 * s; ctx.strokeStyle = `rgb(${f.join(',')})`; ctx.fillStyle = `rgba(${f.join(',')},0.25)`;
+  ctx.beginPath(); ctx.moveTo(poly[0].x, poly[0].y);
+  for (const p of poly.slice(1)) ctx.lineTo(p.x, p.y);
+  if (polyMaus) ctx.lineTo(polyMaus.x, polyMaus.y);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * s; ctx.stroke();
+  ctx.strokeStyle = `rgb(${f.join(',')})`; ctx.lineWidth = 1.5 * s; ctx.stroke();
+  poly.forEach((p, i) => {
+    ctx.beginPath(); ctx.arc(p.x, p.y, (i === 0 ? 3.5 : 2.2) * s, 0, Math.PI * 2);
+    ctx.fillStyle = i === 0 ? '#fff' : `rgb(${f.join(',')})`; ctx.fill();
+    ctx.lineWidth = 1 * s; ctx.strokeStyle = '#083F78'; ctx.stroke();
+  });
+}
+function polyAbbrechen() { poly = []; polyMaus = null; zeichnePoly(); polyHinweis(); }
+function polySchliessen() {
+  if (poly.length < 3) { melde('Für ein Polygon mindestens 3 Punkte setzen.'); return; }
+  rueck.push(b.label.slice()); if (rueck.length > 40) rueck.shift();
+  // Polygon rastern: auf eine Hilfsfläche in Markierungsgröße füllen und auslesen
+  const c = document.createElement('canvas'); c.width = b.w; c.height = b.h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.beginPath(); ctx.moveTo(poly[0].x, poly[0].y);
+  for (const p of poly.slice(1)) ctx.lineTo(p.x, p.y);
+  ctx.closePath(); ctx.fillStyle = '#000'; ctx.fill();
+  const d = ctx.getImageData(0, 0, b.w, b.h).data;
+  let n = 0;
+  for (let i = 0; i < b.w * b.h; i++) if (d[i * 4 + 3] >= 128) { b.label[i] = klasse; n++; }
+  polyAbbrechen(); zeichneMarkierung(); fertigeAenderung();
+  melde(`Polygon gefüllt (${KLASSEN[klasse].name}).`);
+}
+function polyPunkt(e) {
+  const r = $('mal').getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * b.w, y: (e.clientY - r.top) / r.height * b.h };
+}
+setzeKlasse(1); setzeArt('pinsel');
+
+/* ---------- Zeichnen ---------- */
+function zeichneFeld(canvas, kl, alpha) {
+  const ctx = canvas.getContext('2d'); const d = ctx.createImageData(canvas.width, canvas.height);
+  for (let i = 0; i < kl.length; i++) {
+    if (!kl[i]) continue;
+    const f = KLASSEN[kl[i]].farbe;
+    d.data[i * 4] = f[0]; d.data[i * 4 + 1] = f[1]; d.data[i * 4 + 2] = f[2]; d.data[i * 4 + 3] = alpha;
+  }
+  ctx.putImageData(d, 0, 0);
+}
+function zeichneMarkierung() { if (b) zeichneFeld($('mal'), b.label, 150); }
+// Rechts angezeigter Vorschlag: KI (Claude), wenn vorhanden und gewählt, sonst Farbanalyse
+const zeigtKi = (x) => !!(x && x.ki && $('zeige-ki').checked);
+const aktuellerVorschlag = (x) => (zeigtKi(x) ? x.ki.klassen : x.vorschlag.klassen);
+function zeichneVorschlag() {
+  if (!b) return;
+  $('zeige-ki').disabled = !b.ki;
+  $('titel-vorschlag').textContent = zeigtKi(b) ? 'KI-Vorschlag (Claude)' : 'App-Vorschlag (Farbanalyse)';
+  const p = aktuellerVorschlag(b);
+  zeichneFeld($('vorschlag'), p, 150);
+  const m = vergleiche([{ label: b.label, p }]);
+  $('bild-wertung').textContent = b.label.some((v) => v) ? `Übereinstimmung Vorschlag ↔ eure Markierung: ${prozent(m.mittel)}` : 'Noch nichts markiert (= alles gesund/Hintergrund).';
+}
+$('zeige-ki').addEventListener('change', zeichneVorschlag);
+
+/* ---------- KI (Claude) ---------- */
+const istPrivat = (pfad) => pfad.startsWith('privat/');
+// Bis zu 3 fertige, öffentliche Team-Bilder als Muster: je eins mit viel Blasen, weißlich, drittgradig
+let beispielCache = null;
+async function teamBeispiele() {
+  if (beispielCache) return beispielCache;
+  const kandidaten = [];
+  for (const x of liste.filter((y) => y.status === 'fertig' && !istPrivat(y.pfad))) kandidaten.push(await ladeBilddaten(x.pfad));
+  const anteil = (x, k) => x.label.reduce((a, v) => a + (v === k ? 1 : 0), 0) / x.label.length;
+  const gewaehlt = [];
+  for (const k of [2, 3, 4]) {
+    const best = kandidaten.filter((x) => !gewaehlt.includes(x)).sort((p, q) => anteil(q, k) - anteil(p, k))[0];
+    if (best && anteil(best, k) > 0.005) gewaehlt.push(best);
+  }
+  beispielCache = {
+    pfade: gewaehlt.map((x) => x.pfad),
+    bilder: gewaehlt.map((x) => ({ foto: bildAlsJpeg(x.img, 768), markierung: markierungAlsJpeg(x.img, x.label, x.w, x.h, 768) })),
+  };
+  return beispielCache;
+}
+async function kiFuer(x, { beispiele, zweiteRunde, verfeinern }) {
+  // Rohantwort je Bild und Einstellung merken, damit Umschalten nichts kostet
+  x.kiRoh = x.kiRoh || {};
+  const schluessel = `${beispiele ? 'B' : '-'}${zweiteRunde ? '2' : '1'}`;
+  if (!x.kiRoh[schluessel]) {
+    const bsp = beispiele ? (await teamBeispiele()).bilder : [];
+    x.kiRoh[schluessel] = await kiSegmentierung(x.img, { beispiele: bsp, zweiteRunde, verfeinern: false, mitOverlay: false });
+  }
+  const roh = x.kiRoh[schluessel];
+  const kl = verfeinern ? kantenVerfeinern(roh.klassen, x.img, x.w, x.h) : roh.klassen;
+  return kiErgebnis(kl, x.w, x.h, false, roh.hinweise);
+}
+const kiOptionen = () => ({ beispiele: $('ki-beispiele').checked, zweiteRunde: $('ki-runde2').checked, verfeinern: $('ki-verfeinern').checked });
+async function kiVorschlagHolen() {
+  if (!b) return;
+  if (istPrivat(b.pfad)) { melde('🔒 Eigene Fotos werden nicht an die KI geschickt.'); return; }
+  const ziel = b;
+  $('btn-ki').disabled = true; melde('Claude markiert … (einige Sekunden)');
+  try {
+    ziel.ki = await kiFuer(ziel, kiOptionen());
+    $('zeige-ki').checked = true;
+    if (b === ziel) zeichneVorschlag();
+    melde('KI-Vorschlag da.' + (ziel.ki.hinweise && ziel.ki.hinweise.length ? ' Hinweis: ' + ziel.ki.hinweise[0] : ''));
+  } catch (err) { melde('KI: ' + err.message); }
+  $('btn-ki').disabled = false;
+}
+$('btn-ki').addEventListener('click', kiVorschlagHolen);
+
+$('btn-ki-messen').addEventListener('click', async () => {
+  const opt = kiOptionen();
+  const bsp = opt.beispiele ? await teamBeispiele() : { pfade: [] };
+  const fertig = liste.filter((x) => x.status === 'fertig' && !istPrivat(x.pfad) && !bsp.pfade.includes(x.pfad));
+  if (!fertig.length) { $('ki-status').textContent = 'Keine passenden fertigen Bilder.'; return; }
+  $('btn-ki-messen').disabled = true;
+  const paareKi = [], paareApp = [], proBild = [];
+  for (let i = 0; i < fertig.length; i++) {
+    $('ki-status').textContent = `Bild ${i + 1} von ${fertig.length} …`;
+    const x = await ladeBilddaten(fertig[i].pfad);
+    try {
+      const r = await kiFuer(x, opt);
+      x.ki = r;
+      paareKi.push({ label: x.label, p: r.klassen }); paareApp.push({ label: x.label, p: brauchtVorschlag(x).klassen });
+      proBild.push({ pfad: x.pfad, ki: vergleiche([{ label: x.label, p: r.klassen }]).mittel, app: vergleiche([{ label: x.label, p: x.vorschlag.klassen }]).mittel });
+    } catch (err) {
+      $('ki-status').textContent = 'Abgebrochen: ' + err.message; $('btn-ki-messen').disabled = false; return;
+    }
+  }
+  const ki = vergleiche(paareKi), app = vergleiche(paareApp);
+  const zeile = (name, m) => `<tr><td>${name}</td>${m.iou.map((v) => `<td>${prozent(v)}</td>`).join('')}<td><strong>${prozent(m.mittel)}</strong></td></tr>`;
+  $('ki-ergebnis').innerHTML = `<table><tr><th></th><th>Rötung</th><th>Blasen</th><th>weißlich</th><th>drittgradig</th><th>Mittel</th></tr>${zeile('KI (Claude)', ki)}${zeile('Farbanalyse', app)}</table>`
+    + `<p>${fertig.length} Bilder gemessen${bsp.pfade.length ? ', Muster: ' + bsp.pfade.map(esc).join(', ') : ''}.</p>`
+    + '<details><summary>Pro Bild</summary><table><tr><th>Bild</th><th>KI</th><th>Farbanalyse</th></tr>'
+    + proBild.map((r) => `<tr><td>${esc(r.pfad)}</td><td>${prozent(r.ki)}</td><td>${prozent(r.app)}</td></tr>`).join('') + '</table></details>';
+  $('ki-status').textContent = 'Fertig.';
+  $('btn-ki-messen').disabled = false;
+  if (b) zeichneVorschlag();
+});
+function position(e) {
+  const r = $('mal').getBoundingClientRect();
+  return { x: Math.floor((e.clientX - r.left) / r.width * b.w), y: Math.floor((e.clientY - r.top) / r.height * b.h) };
+}
+let letzte = null;
+function pinsel(x0, y0) {
+  const rad = Number($('pinsel').value);
+  for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+    if (dx * dx + dy * dy > rad * rad) continue;
+    const xx = x0 + dx, yy = y0 + dy;
+    if (xx >= 0 && xx < b.w && yy >= 0 && yy < b.h) b.label[yy * b.w + xx] = klasse;
+  }
+}
+function strich(p) {
+  // Lücken zwischen zwei Mauspositionen füllen
+  if (letzte) {
+    const schritte = Math.max(Math.abs(p.x - letzte.x), Math.abs(p.y - letzte.y));
+    for (let s = 1; s <= schritte; s++) pinsel(Math.round(letzte.x + (p.x - letzte.x) * s / schritte), Math.round(letzte.y + (p.y - letzte.y) * s / schritte));
+  } else pinsel(p.x, p.y);
+  letzte = p; zeichneMarkierung();
+}
+// Zauberstab: zusammenhängende Fläche mit ähnlicher Farbe (Lab-Abstand < Toleranz) füllen
+function zauberstab(p) {
+  const { L, A, B } = brauchtLab(b), w = b.w, h = b.h, start = p.y * w + p.x;
+  const tol = Number($('toleranz').value), tol2 = tol * tol;
+  const l0 = L[start], a0 = A[start], b0 = B[start];
+  const gesehen = new Uint8Array(w * h), q = [start]; gesehen[start] = 1;
+  while (q.length) {
+    const i = q.pop(); b.label[i] = klasse;
+    const x = i % w, y = (i - x) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + dx, yy = y + dy; if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
+      const j = yy * w + xx; if (gesehen[j]) continue;
+      const dl = L[j] - l0, da = A[j] - a0, db = B[j] - b0;
+      if (dl * dl + da * da + db * db <= tol2) { gesehen[j] = 1; q.push(j); }
+    }
+  }
+  zeichneMarkierung();
+}
+let malt = false;
+$('mal').addEventListener('pointerdown', (e) => {
+  if (!b) return;
+  if (art === 'poly') {
+    const p = polyPunkt(e);
+    // Klick nahe am ersten Punkt schließt das Polygon
+    const r = $('mal').getBoundingClientRect(), proPixel = r.width / b.w;
+    if (poly.length >= 3 && Math.hypot(p.x - poly[0].x, p.y - poly[0].y) * proPixel < 12) { polySchliessen(); return; }
+    poly.push(p); zeichnePoly(); polyHinweis(); return;
+  }
+  rueck.push(b.label.slice()); if (rueck.length > 40) rueck.shift();
+  const p = position(e);
+  if (art === 'stab') { zauberstab(p); fertigeAenderung(); return; }
+  malt = true; letzte = null; $('mal').setPointerCapture(e.pointerId); strich(p);
+});
+$('mal').addEventListener('pointermove', (e) => {
+  if (art === 'poly') { if (poly.length && b) { polyMaus = polyPunkt(e); zeichnePoly(); } return; }
+  if (malt) strich(position(e));
+});
+$('mal').addEventListener('dblclick', (e) => {
+  if (art !== 'poly' || !b) return;
+  e.preventDefault();
+  // Der Doppelklick hat schon zwei (fast gleiche) Punkte gesetzt: den doppelten wieder entfernen
+  if (poly.length >= 2) { const a = poly[poly.length - 1], z = poly[poly.length - 2]; if (Math.hypot(a.x - z.x, a.y - z.y) < 2) poly.pop(); }
+  polySchliessen();
+});
+$('mal').addEventListener('pointerleave', () => { if (art === 'poly') { polyMaus = null; zeichnePoly(); } });
+const malEnde = () => { if (!malt) return; malt = false; letzte = null; fertigeAenderung(); };
+$('mal').addEventListener('pointerup', malEnde);
+$('mal').addEventListener('pointercancel', malEnde);
+function fertigeAenderung() { speichernBald(); zeichneVorschlag(); }
+
+// Kurze Rückmeldung, damit jeder Knopf sichtbar etwas tut
+let meldeTimer = null;
+function melde(text) {
+  $('meldung').textContent = text;
+  clearTimeout(meldeTimer); meldeTimer = setTimeout(() => { $('meldung').textContent = ''; }, 3500);
+}
+function rueckgaengig() {
+  if (!b) return;
+  if (!rueck.length) { melde('Nichts zum Rückgängigmachen.'); return; }
+  b.label = rueck.pop(); zeichneMarkierung(); fertigeAenderung(); melde('Rückgängig gemacht.');
+}
+function vorschlagUebernehmen() {
+  if (!b) return;
+  const v = aktuellerVorschlag(b);
+  if (b.label.every((x, i) => x === v[i])) { melde('Der App-Vorschlag ist schon übernommen.'); return; }
+  rueck.push(b.label.slice()); b.label = v.slice(); zeichneMarkierung(); fertigeAenderung(); melde('App-Vorschlag übernommen.');
+}
+function fertigUndWeiter() {
+  if (!b) return;
+  b.fertig = true; clearTimeout(speicherTimer); speichern(b);
+  const naechstes = liste.findIndex((x, i) => i > aktiv && x.status !== 'fertig' && x.pfad !== b.pfad);
+  waehle(naechstes >= 0 ? naechstes : Math.min(aktiv + 1, liste.length - 1));
+}
+$('btn-rueck').addEventListener('click', rueckgaengig);
+$('btn-uebernehmen').addEventListener('click', vorschlagUebernehmen);
+// Löschen mit zweitem Klick bestätigen (Bestätigungsfenster sind im Browser-Bereich gesperrt)
+let leerenScharf = null;
+$('btn-leeren').addEventListener('click', () => {
+  if (!b) return;
+  const k = $('btn-leeren');
+  if (!leerenScharf) {
+    k.textContent = 'Wirklich löschen? Nochmal klicken';
+    leerenScharf = setTimeout(() => { leerenScharf = null; k.textContent = 'Alles löschen'; }, 3000);
+    return;
+  }
+  clearTimeout(leerenScharf); leerenScharf = null; k.textContent = 'Alles löschen';
+  rueck.push(b.label.slice()); b.label.fill(0); zeichneMarkierung(); fertigeAenderung();
+  melde('Markierung gelöscht (mit Z rückgängig).');
+});
+$('btn-fertig').addEventListener('click', fertigUndWeiter);
+const blaettern = (schritt) => {
+  const ziel = aktiv + schritt;
+  if (ziel < 0 || ziel >= liste.length) { melde(ziel < 0 ? 'Das ist das erste Bild.' : 'Das ist das letzte Bild.'); return; }
+  waehle(ziel);
+};
+$('btn-zurueck').addEventListener('click', () => blaettern(-1));
+$('btn-vor').addEventListener('click', () => blaettern(1));
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
+  const k = e.key.toLowerCase();
+  // Während ein Polygon gezeichnet wird: Enter schließt, Esc bricht ab, Backspace entfernt den letzten Punkt
+  if (art === 'poly' && poly.length) {
+    if (k === 'enter') { polySchliessen(); e.preventDefault(); return; }
+    if (k === 'escape') { polyAbbrechen(); e.preventDefault(); return; }
+    if (k === 'backspace') { poly.pop(); zeichnePoly(); polyHinweis(); e.preventDefault(); return; }
+  }
+  if (k >= '1' && k <= '4') { setzeKlasse(Number(k)); zeichnePoly(); }
+  else if (k === 'p') setzeArt('poly');
+  else if (k === '0' || k === 'e') setzeKlasse(0);
+  else if (k === 'b') setzeArt('pinsel');
+  else if (k === 'w') setzeArt('stab');
+  else if (k === 'z') rueckgaengig();
+  else if (k === 'v') vorschlagUebernehmen();
+  else if (k === 'k') kiVorschlagHolen();
+  else if (k === 'enter') fertigUndWeiter();
+  else if (k === 'arrowright') blaettern(1);
+  else if (k === 'arrowleft') blaettern(-1);
+  else if (k === '[') $('pinsel').value = Math.max(1, Number($('pinsel').value) - 2);
+  else if (k === ']') $('pinsel').value = Math.min(40, Number($('pinsel').value) + 2);
+  else return;
+  e.preventDefault();
+});
+
+/* ---------- Vergleich ---------- */
+function vergleiche(paare) {
+  const t = Array.from({ length: 5 }, () => new Array(5).fill(0));
+  for (const x of paare) for (let i = 0; i < x.label.length; i++) t[x.label[i]][x.p[i]]++;
+  const iou = [1, 2, 3, 4].map((k) => {
+    const tp = t[k][k], fn = t[k].reduce((a, v) => a + v, 0) - tp, fp = t.reduce((a, z) => a + z[k], 0) - tp;
+    return tp + fn + fp ? tp / (tp + fn + fp) : null;
+  });
+  const g = iou.filter((v) => v != null);
+  return { t, iou, mittel: g.length ? g.reduce((a, v) => a + v, 0) / g.length : null };
+}
+async function fertigeBilder(statusFeld) {
+  const fertig = liste.filter((x) => x.status === 'fertig');
+  const aus = [];
+  for (let i = 0; i < fertig.length; i++) {
+    $(statusFeld).textContent = `Lade Bild ${i + 1} von ${fertig.length} …`;
+    aus.push(await ladeBilddaten(fertig[i].pfad));
+  }
+  return aus;
+}
+$('btn-vergleich').addEventListener('click', async () => {
+  const bilder = await fertigeBilder('vergleich-status');
+  if (!bilder.length) { $('vergleich-status').textContent = 'Noch keine Bilder fertig markiert.'; return; }
+  const m = vergleiche(bilder.map((x) => ({ label: x.label, p: brauchtVorschlag(x).klassen })));
+  const namen = ['gesund/Hintergrund'].concat(KLASSEN.slice(1).map((k) => k.name));
+  const summe = (z) => z.reduce((a, v) => a + v, 0) || 1;
+  let h = `<p style="margin-top:0"><strong>${bilder.length} Bild(er)</strong> · mittlere Überdeckung je Klasse: <strong>${prozent(m.mittel)}</strong></p>`;
+  h += '<table><tr><th>Klasse</th><th>Überdeckung</th><th>Von euch so markiert, App hat …</th></tr>';
+  for (let k = 1; k <= 4; k++) {
+    const z = m.t[k], s = summe(z);
+    const teile = z.map((v, j) => (v / s >= 0.005 ? `${namen[j]} ${Math.round(v / s * 100)} %` : null)).filter(Boolean).join(' · ') || 'nicht vorhanden';
+    h += `<tr><td>${esc(namen[k])}</td><td>${prozent(m.iou[k - 1])}</td><td>${esc(teile)}</td></tr>`;
+  }
+  const fa = m.t[0].slice(1).reduce((a, v) => a + v, 0) / summe(m.t[0]);
+  h += `</table><p>Fehlalarm: ${prozent(fa)} der Fläche, die ihr als gesund/Hintergrund gelassen habt, markiert die App.</p>`;
+  $('vergleich').innerHTML = h; $('vergleich-status').textContent = '';
+});
+
+/* ---------- Kalibrieren ---------- */
+const SUCHRAUM = {
+  roetungFarbton: [4, 6, 8, 10, 12, 15], roetung: [2, 4, 6, 9, 12],
+  weisslichHeller: [3, 5, 8, 12, 16], weisslichBlasser: [2, 4, 6, 10],
+  dunkelAbsolut: [30, 36, 42, 50], dunkelRelativ: [20, 25, 30, 40],
+  glanzKontrast: [6, 8, 10, 13, 16], glanzEntsaettigung: [2, 4, 6, 9], glanzUmgebungRoeter: [0, 2, 3, 5, 8],
+  blaseMaxFaktor: [1.5, 2, 2.5, 3.5], blasenGelbTon: [4, 6, 8, 12], blasenGelbSaettigung: [12, 16, 22, 30],
+  bezugRotQuantil: [0.25, 0.4, 0.55],
+};
+let kalibErgebnis = null;
+$('btn-kalibrieren').addEventListener('click', async () => {
+  const bilder = await fertigeBilder('kalib-status');
+  if (!bilder.length) { $('kalib-status').textContent = 'Noch keine Bilder fertig markiert.'; return; }
+  $('btn-kalibrieren').disabled = true;
+  const bewerte = (S) => vergleiche(bilder.map((x) => ({ label: x.label, p: analysiereBild(x.img, S, false).klassen }))).mittel || 0;
+  let best = { ...MAPPING.schwellen }, bestWert = bewerte(best);
+  const start = bestWert, schritte = Object.values(SUCHRAUM).reduce((a, v) => a + v.length, 0) * 2;
+  let n = 0;
+  for (let runde = 0; runde < 2; runde++) for (const [name, werte] of Object.entries(SUCHRAUM)) for (const v of werte) {
+    n++;
+    $('kalib-status').textContent = `${Math.round(n / schritte * 100)} % · ${name} = ${v} · beste Überdeckung ${prozent(bestWert)}`;
+    await new Promise((r) => setTimeout(r, 0));
+    if (v === best[name]) continue;
+    const S = { ...best, [name]: v }, wv = bewerte(S);
+    if (wv > bestWert + 0.001) { best = S; bestWert = wv; }
+  }
+  kalibErgebnis = best;
+  $('kalib-status').textContent = `Fertig: Überdeckung vorher ${prozent(start)}, nachher ${prozent(bestWert)} (${bilder.length} Bilder).`;
+  const geaendert = Object.keys(SUCHRAUM).filter((k) => best[k] !== MAPPING.schwellen[k]);
+  $('kalib-tabelle').innerHTML = geaendert.length
+    ? '<table><tr><th>Schwelle</th><th>bisher</th><th>neu</th></tr>' + geaendert.map((k) => `<tr><td>${k}</td><td>${MAPPING.schwellen[k]}</td><td><strong>${best[k]}</strong></td></tr>`).join('') + '</table>'
+    : '<p>Die bisherigen Werte passen schon am besten.</p>';
+  $('kalib-text').value = `Kalibrierung an ${bilder.length} Bildern, Überdeckung ${prozent(start)} -> ${prozent(bestWert)}\n` + geaendert.map((k) => `${k}: ${best[k]},   // bisher ${MAPPING.schwellen[k]}`).join('\n');
+  $('kalib-ergebnis').classList.remove('versteckt');
+  $('btn-kalibrieren').disabled = false;
+});
+$('btn-kalib-anwenden').addEventListener('click', () => {
+  if (!kalibErgebnis) return;
+  Object.assign(MAPPING.schwellen, kalibErgebnis);
+  for (const x of cache.values()) x.vorschlag = null;
+  if (b) { brauchtVorschlag(b); zeichneVorschlag(); }
+});
+
+ladeListe().catch(() => { $('fortschritt').textContent = 'Bilderliste konnte nicht geladen werden. Läuft der Server?'; });
+})();
+</script>
+</body>
+</html>

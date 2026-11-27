@@ -35,12 +35,36 @@ Quellen: NHS North Bristol, Burns Assessment · ACI NSW, Recognising burn depths
 
 **Folgerung für die App:** Ein Sprachmodell wie Claude ist für diese Aufgabe nicht validiert. Die App zeigt deshalb nur Testdaten, keine Zahlen zur Genauigkeit und immer den Hinweis „Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.“
 
-## 5. Offene Punkte für das Medizin-Team
+## 5. Verbrannte Körperoberfläche (VKOF) berechnen
+> Recherche vom 27.11.2026, Quellen über Websuche gefunden und in Zusammenfassungen gelesen, nicht im Volltext geprüft.
+
+**Was zählt:** Nur zweit- und drittgradige Flächen gehen in die VKOF ein. Grad 1 (Rötung ohne Blasen) zählt nicht (StatPearls/NCBI „Burn Evaluation and Management“, Merck Manual).
+
+**Methoden**
+- **Neunerregel nach Wallace (Erwachsene):** Kopf/Hals 9 %, je Arm 9 %, Rumpf vorne 18 %, Rumpf hinten 18 %, je Bein 18 %, Genitalbereich 1 %. Schnell, aber ungenau, besonders bei Kindern und mit zunehmendem Übergewicht (Unterschätzung von Rumpf und Beinen).
+- **Tabelle nach Lund und Browder (Kinder und Erwachsene):** berücksichtigt das Alter. Der Kopf wird mit dem Alter kleiner, die Beine größer. Für Kinder empfohlen (AWMF 006-128, Kapitel zur Verbrennungsausdehnung).
+
+  | % der Körperoberfläche | < 1 J. | 1–4 J. | 5–9 J. | 10–14 J. | 15 J. | Erwachsene |
+  |---|---|---|---|---|---|---|
+  | Kopf (ohne Hals) | 19 | 17 | 13 | 11 | 9 | 7 |
+  | Oberschenkel, je Seite | 5,5 | 6,5 | 8 | 8,5 | 9 | 9,5 |
+  | Unterschenkel, je Seite | 5 | 5 | 5,5 | 6 | 6,5 | 7 |
+
+  Altersunabhängig: Hals 2, Rumpf vorne 13, Rumpf hinten 13, Gesäß 5 (2 × 2,5), Genitalbereich 1, Oberarm je 4, Unterarm je 3, Hand je 2,5, Fuß je 3,5. Die Quellen weichen im Detail voneinander ab. Vor dem klinischen Einsatz gegen die Originaltabelle oder die AWMF-Leitlinie prüfen.
+- **Handflächenregel:** Handfläche des Patienten einschließlich Finger ≈ 1 % der Körperoberfläche, für kleine oder verstreute Flächen. Studien finden eher 0,8–0,9 % (Erwachsene, bei hohem BMI bis etwa 0,64 %), die Handfläche ohne Finger nur etwa 0,5 %. Die Regel überschätzt daher eher.
+
+**Genauigkeit:** Die Ausdehnung wird in den ersten Tagen häufig überschätzt (Fachartikel zur AWMF-Leitlinie). In einer Studie mit simulierten Verbrennungen von 25–35 % überschätzten Handflächenregel, Neunerregel und Lund-Browder-Tabelle im Mittel um 10,6, 19,7 und 8,3 %. Eine Smartphone-App mit 3D-Modell lag im Mittel 1,9 % darunter (Burns & Trauma 2018, kleine Studie). Eine Studie an Puppen (2023) fand für eine App die geringste Abweichung.
+
+**Bewusst nicht in der App:** Verlegungskriterien in ein Zentrum für Schwerbrandverletzte und Formeln für die Flüssigkeitsgabe. Das wären Therapie- bzw. Behandlungsentscheidungen (siehe `spec.md`, Abschnitt 4).
+
+## 6. Offene Punkte für das Medizin-Team
 1. Zeichen in `spec.md` Abschnitt 2 gegen die Originalquellen und AWMF-Leitlinie Kapitel 7.3 prüfen.
 2. Übertriage oder Untertriage (`spec.md` Abschnitt 5): Die Quellen widersprechen sich. Entscheidung nötig.
 3. Schwellenwerte (Satz zu Grad 2b, Tiefenkorridor): Aus der Literatur ergibt sich kein Wert. Platzhalter 10 % bleibt, bis das Team entscheidet.
 4. Zeitfenster der Nachtiefung (24–48 oder 24–72 Stunden).
 5. Weitere Literatur: AWMF-Leitlinie Kinder (006-128, 2024), ABA-Kriterien, Studien zu Hautfarben und Fotobeurteilung (nicht gesucht).
+
+6. VKOF: Lund-Browder-Werte gegen AWMF-Leitlinien 044-001 und 006-128 prüfen; entscheiden, ob die Handflächenregel mit 1 % oder 0,8 % rechnen soll.
 
 ## Quellenverzeichnis
 - NHS North Bristol, Burns Assessment: https://www.nbt.nhs.uk/sites/default/files/attachments/Burns%20Assessment.pdf
@@ -54,3 +78,16 @@ Quellen: NHS North Bristol, Burns Assessment · ACI NSW, Recognising burn depths
 - CNN-Review RGB-Fotos (medRxiv 2025, Preprint): https://www.medrxiv.org/content/10.1101/2025.07.08.25331144.full.pdf
 - Scientific Reports 2023, Tiefenklassifikation per Deep Learning: https://link.springer.com/article/10.1038/s41598-023-28164-4
 - Burn wound progression (PMC10948199): https://pmc.ncbi.nlm.nih.gov/articles/PMC10948199/
+- AWMF 006-128 S2k Thermische Verletzungen im Kindesalter (2024): https://register.awmf.org/assets/guidelines/006-128l_S2K_Behandlung-thermische-Verletzungen-Kinder-Verbrennung-Verbruehung_2024-08.pdf
+- Thieme-Übersicht Verbrennungen (Neunerregel, Handflächenregel): https://www.thieme-connect.com/products/ejournals/pdf/10.1055/a-1957-4457.pdf
+- Übersicht thermische Verletzungen bei Kindern (Springer, Monatsschrift Kinderheilkunde): https://link.springer.com/content/pdf/10.1007/s00112-016-0113-z.pdf
+- StatPearls, Burn Evaluation and Management (NCBI): https://www.ncbi.nlm.nih.gov/books/NBK430741/
+- Merck Manual, Burns: https://www.merckmanuals.com/professional/injuries-poisoning/burns/burns
+- Wallace rule of nines (StatPearls): https://www.ncbi.nlm.nih.gov/books/NBK513287/
+- Lund-Browder-Tabelle Kinder (Joint Trauma System): https://jts.health.mil/assets/docs/forms/PEDIATRIC_LUND_BROWDER_BURN_ESTIMATE_DIAGRAM.pdf
+- Lund-Browder-Tabelle Kinder (University of South Alabama): https://www.southalabama.edu/colleges/com/departments/surgery/resources/burn-initial/lund-and-browder-pediatric.pdf
+- Handflächenregel, Studienübersicht (BestBets): https://bestbets.org/bets/bet.php?id=01516
+- Handflächenregel bei Kindern (Nagel & Schunk 1997, NEJM Journal Watch): https://clinician.nejm.org/EM199711010000015
+- Handfläche als Anteil der Körperoberfläche (Indian J Plast Surg 2010): https://thieme-connect.de/products/ejournals/abstract/10.1055/s-0039-1699403?lang=en
+- 3D-App zur VKOF (Burns & Trauma 2018): https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5828346/
+- App-Studie an Puppen (2023, PubMed 36639224): https://www.pubmed.gov/36639224/

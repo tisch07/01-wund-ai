@@ -114,7 +114,46 @@ Die Angaben werden mit dem Foto verrechnet, Regel siehe Abschnitt 3c.
 3. Jeder Pixel wird im Farbraum CIELAB mit dem Bezug verglichen (Helligkeit L, Rot-Grün a, Gelb-Blau b). Pixel mit deutlichem Farbabstand gelten als verändert.
 4. Glanzpunkte (Hinweis auf Blasen) sind kleine Stellen, die heller **und** farbloser als ihre direkte Umgebung sind und nicht an dunklem Hintergrund liegen. Von den Glanzpunkten aus wächst die Blasenfläche über Pixel, deren Farbton dem der Blasendecke entspricht (gemessen dicht an den Glanzpunkten, abgegrenzt gegen den Farbton der Umgebung), höchstens bis zum 2,5-fachen Suchradius. Unterscheidet sich der Farbton nicht (unter 2°), wird ersatzweise ein Kreis um die Glanzpunkte markiert. Die Fläche wird als „Grad 2, Blasen“ markiert.
 5. Einteilung der übrigen Pixel (Schwellen in `MAPPING.schwellen`): **Rötung** wird am Farbton gemessen (mindestens 10° röter als gesunde Haut und deutlich höherer Rotanteil), nicht an der Helligkeit. So werden Schatten nicht als Rötung markiert. **Weißlich** = heller und blasser als gesunde Haut. **Drittgradig** = sehr dunkel. Danach werden Einzelpixel geglättet und sehr kleine Flächen entfernt.
-6. Dunkle oder weißliche Flächen, die den Bildrand berühren, gelten als Hintergrund und werden nicht markiert. Die Wunde muss deshalb vollständig im Bild sein (wird in Screen 3 bestätigt).
+6. Blasen-, weißliche und dunkle Flächen, die den Bildrand berühren, gelten als Hintergrund und werden nicht markiert. Die Wunde muss deshalb vollständig im Bild sein (wird in Screen 3 bestätigt).
+
+**Abstimmen mit Markierungen:** Mit `public/markieren.html` markiert das Team Testbilder von Hand. Das Werkzeug misst die Überdeckung (IoU) je Klasse zwischen Team-Markierung und App und kann die Schwellen in `MAPPING.schwellen` automatisch abstimmen. Neue Werte werden erst nach Prüfung durch das Team in `public/mapping.js` übernommen.
+
+**Auswertung an 11 Team-Markierungen (27.11.2026, 16:30):** Mittlere Überdeckung je Klasse (IoU) der Regeln: 15 % (Grad 1: 19 %, Blasen: 17 %, weißlich: 0 %, drittgradig: 25 %). Geprüft wurden außerdem, jeweils an Bildern, die beim Lernen nicht dabei waren:
+- ein gelernter Entscheidungsbaum je Pixel: 6–11 % (bei Grad 1 bis 27 %, bei seltenen Klassen 0 %),
+- eine Mischform (Baum nur für Rötung): 12–14 %,
+- abgestimmte Schwellen (an einer Hälfte gelernt, an der anderen getestet): schlechter als vorher (10 → 5 % und 17 → 13 %).
+
+Folgerung: Mit 11 Bildern verbessert keine Anpassung die Erkennung auf neuen Bildern. Die Regeln bleiben unverändert. Die Lernfunktion (`lerneBaum`, `MAPPING.modell`) ist in `mapping.js` vorbereitet und wird erst eingesetzt, wenn sie an nicht gesehenen Bildern nachweislich besser ist.
+
+**KI-Segmentierung mit Claude (vorbereitet, braucht API-Schlüssel):**
+1. Claude zeichnet Umrisse je Klasse (Prompt: `prompt/segmentierung.md`, Koordinaten 0–1000).
+2. Optional: bis zu 3 fertig markierte, öffentliche Team-Bilder werden als Muster mitgeschickt (Foto + Markierung), damit Claude im Stil des Teams markiert. Eigene Fotos (`daten/privat/`) werden nie an die KI geschickt.
+3. Optional: zweite Runde, in der Claude die eigene Markierung auf dem Foto prüft und korrigiert.
+4. Die Ränder werden an die Farbgrenzen im Foto angelegt (`kantenVerfeinern` in `mapping.js`): In einem schmalen Band um jeden Rand entscheidet die Farbe, ob ein Pixel zur Fläche oder zur Umgebung gehört. Simulationstest an 36 Team-Markierungen (grobe Umrisse aus den Team-Markierungen erzeugt): Überdeckung 56 % → 63 %.
+5. Ohne Schlüssel oder bei Fehlern gilt die Farbanalyse.
+Gemessen wird im Markier-Werkzeug („KI messen“) an allen fertigen Bildern außer den Musterbildern.
+
+**Auswertung an 36 Team-Markierungen (27.11.2026, ca. 17:30), 6 Gruppen, getestet jeweils an nicht gesehenen Bildern:**
+
+| Verfahren | Rötung | Blasen | weißlich | drittgradig | Wunde ja/nein |
+|---|---|---|---|---|---|
+| Regeln | 15 % | 13 % | 3 % | 8 % | 28 % |
+| Mischung: Baum nur für Rötung, Rest Regeln | 21 % | 14 % | 2 % | 7 % | 32 % |
+| Baum für alle Klassen | 23–28 % | 1–4 % | 0–1 % | 7–8 % | 36–38 % |
+
+Eingesetzt ist die Mischung (`public/modell.js`). Die Verbesserung ist klein. Eine reine Farbanalyse je Pixel stößt hier an eine Grenze: Blasen und gerötete oder orange Haut haben oft fast dieselbe Farbe.
+
+**Ergänzungen nach Test an 25 Bildern aus `daten/testbilder` (27.11.2026)**
+- Als Haut gilt ein Farbton von 15–72° sowie kräftiges Rot bis Magenta. Der Bezug „gesunde Haut“ wird nur aus Pixeln mit der vorherrschenden Hautfarbe gebildet (höchstens 15° vom Median), damit beige Wände oder Holz nicht als Haut zählen.
+- Glanzpunkte zählen nur, wenn ihre Umgebung geröteter ist als gesunde Haut (sonst z. B. Glanz auf Fingerknöcheln).
+- Gelblich-durchscheinende Blasenflüssigkeit: mindestens 8° gelber und deutlich kräftiger gefärbt als gesunde Haut wird als „Grad 2, Blasen“ markiert.
+- Dunkle Flächen werden nur markiert, wenn sie an andere Wundbereiche grenzen (sonst Schatten, Haare, Gegenstände).
+
+**Ergebnis des Tests** (Bildebene, Grad laut Bildquelle, keine pixelgenaue Referenz):
+- Grad 1 (3 Bilder): 2 richtig als Rötung ohne Blasen, 1 ohne Markierung.
+- Grad 2 (10 Bilder): in 8 Bildern Blasen markiert, in 2 nicht (02, 07).
+- Grad 3 (1 Bild): Schorf nur zu einem kleinen Teil als drittgradig markiert.
+- Nicht erkannt: blasse Blasen ohne Glanz (01, 28), großflächige Rötung ohne gesunde Haut im Bild (18, 22), farbiges Licht (29).
 4. Die Anteile je Markierung beziehen sich auf die markierte Fläche, nicht auf die Körperoberfläche.
 
 **Wortgetreue Aussagen zum Mapping**
@@ -137,6 +176,18 @@ Die Angaben werden mit dem Foto verrechnet, Regel siehe Abschnitt 3c.
 5. Die Anzeige nennt als Grundlage „Farbanalyse des Fotos (ohne KI)“.
 
 **Grenze:** Flächenanteile sind keine Wahrscheinlichkeiten für die Tiefe. Eine kleine tiefe Stelle kann klinisch entscheidend sein, auch wenn ihr Anteil klein ist. Deshalb stehen die Pflichtsätze immer dabei.
+
+## 3f. Verbrannte Körperoberfläche (VKOF) – Schätzung (Entwurf)
+> Grundlage: `LITERATUR.md`, Abschnitt 5. Im Code: `VORGABEN.vkof` in `public/index.html`.
+
+1. In Screen 2 wird je gewählter Region geschätzt, wie viel Prozent **dieser Region** zweit- oder drittgradig verbrannt ist.
+2. Die App rechnet: VKOF = Summe über alle Regionen (Anteil der Region an der Körperoberfläche × geschätzter Prozentsatz). Die Anteile stammen aus der Tabelle nach Lund und Browder, passend zum Alter aus Screen 1. Ohne Altersangabe gelten die Werte für Erwachsene.
+3. Alternativ: Handflächenregel, Anzahl Handflächen des Patienten (inkl. Finger) × 1 %.
+4. Ergebnis in Screen 2 und im Bericht als „etwa … %“, beide Methoden getrennt.
+5. Wortgetreu immer dabei: „Grad 1 (nur Rötung) zählt nicht zur VKOF.“ und „Schätzung, keine Messung: Die Ausdehnung wird in den ersten Tagen häufig überschätzt.“
+6. Die App nennt **keine** Verlegungskriterien und **keine** Flüssigkeitsmengen.
+
+**Offen für das Medizin-Team:** Werte der Tabelle prüfen; Handfläche mit 1 % oder 0,8 %; ob die App die VKOF später aus dem Foto-Mapping vorschlagen soll (dafür bräuchte das Foto einen Maßstab).
 
 ## 4. Was die App nie tut
 - Keine Therapieempfehlung, keine Medikamente

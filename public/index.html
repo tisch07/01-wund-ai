@@ -247,6 +247,14 @@
       <p class="erklaerung">Betroffene Körperregion(en) antippen. Mehrfachauswahl möglich. Die Region wird vor dem Foto erfasst, damit sie in die Einschätzung einfließen kann.</p>
       <div class="koerper" id="koerper"></div>
       <div class="info" id="regionen-liste" style="margin-top:14px" aria-live="polite"></div>
+      <h3 style="margin-top:18px">Verbrannte Körperoberfläche (VKOF) · Schätzung</h3>
+      <p class="erklaerung">Für jede gewählte Region schätzen, wie viel Prozent <strong>dieser Region</strong> zweit- oder drittgradig verbrannt ist. Alternativ die Handflächenregel nutzen. Die App rechnet nach der altersabhängigen Tabelle nach Lund und Browder (Quellen: LITERATUR.md).</p>
+      <div id="vkof-eingabe"></div>
+      <div class="feld" style="margin-top:10px">
+        <label for="vkof-hand">Alternativ: Fläche in Handflächen des Patienten (inkl. Finger)</label>
+        <input type="number" id="vkof-hand" min="0" max="100" step="0.5" inputmode="decimal" placeholder="z. B. 3">
+      </div>
+      <div class="info" id="vkof-ergebnis" style="margin-top:10px" aria-live="polite"></div>
     </div>
   </section>
 
@@ -329,6 +337,8 @@
   </div>
 </nav>
 
+<script src="mapping.js"></script>
+<script src="modell.js"></script>
 <script>
 /* ================================================================
    MEDIZINISCHE VORGABEN
@@ -412,6 +422,23 @@ const VORGABEN = {
     'Ein Foto zeigt keine Rekapillarisierung, keine Sensibilität und keinen Verlauf.',
     'Verbrennungen und Verbrühungen sind dynamisch: Innerhalb von 24–72 Stunden kann es zu einer Nachtiefung kommen. Die Einschätzung gilt nur für den Zeitpunkt der Aufnahme.',
   ],
+
+  // VKOF-Schätzung (spec.md Abschnitt 3f, ENTWURF aus der Literatur, siehe LITERATUR.md Abschnitt 5).
+  // Lund-und-Browder-Tabelle, Spalten: <1, 1–4, 5–9, 10–14, 15 Jahre, Erwachsene. Werte in % der Körperoberfläche.
+  vkof: {
+    lundBrowder: {
+      kopf: [19, 17, 13, 11, 9, 7],          // Kopf ohne Hals
+      oberschenkel: [5.5, 6.5, 8, 8.5, 9, 9.5], // je Seite
+      unterschenkel: [5, 5, 5.5, 6, 6.5, 7],  // je Seite
+      hals: 2, rumpfVorne: 13, ruecken: 13, gesaess: 5, genital: 1,
+      oberarm: 4, unterarm: 3, hand: 2.5, fuss: 3.5, // je Seite
+    },
+    handflaecheProzent: 1, // Handfläche des Patienten inkl. Finger ≈ 1 % (Studien: eher 0,8–0,9 %)
+    hinweise: [
+      'Grad 1 (nur Rötung) zählt nicht zur VKOF.',
+      'Schätzung, keine Messung: Die Ausdehnung wird in den ersten Tagen häufig überschätzt.',
+    ],
+  },
 
   // Hinweis in Screen 1, warum der Unfallzeitpunkt wichtig ist (Vorgabe aus dem Team).
   hinweisUnfallzeit: 'Verbrennungen und Verbrühungen sind dynamisch: Innerhalb von 24–72 Stunden kann es zu einer Nachtiefung kommen.',
@@ -500,7 +527,7 @@ function neuerZustand() {
   return {
     screen: 1, weitester: 1,
     patient: { alter: '', geschlecht: '', unfallzeit: '' },
-    regionen: new Set(),
+    regionen: new Set(), vkof: { anteil: {}, hand: '' },
     foto: null, pruefung: null, vollstaendig: false, trotzdem: false,
     klinik: {},
     befund: null, befundIstBeispiel: false, laeuft: false, fehler: '', mapping: null, mappingLaeuft: false,
@@ -637,8 +664,68 @@ function zeigeRegionen() {
   });
   const t = regionenText();
   $('regionen-liste').innerHTML = t.length ? `<strong>Gewählt:</strong> ${t.map(esc).join(', ')}` : 'Noch keine Region gewählt.';
+  zeigeVkofEingabe();
   aktualisiereNav();
 }
+
+/* ---------- VKOF nach Lund und Browder (spec.md Abschnitt 3f, ENTWURF) ---------- */
+function vkofAltersgruppe(alter) {
+  const a = Number(alter);
+  if (alter === '' || !Number.isFinite(a)) return { i: 5, text: 'Erwachsene (kein Alter angegeben)', fehlt: true };
+  if (a < 1) return { i: 0, text: 'unter 1 Jahr' };
+  if (a < 5) return { i: 1, text: '1–4 Jahre' };
+  if (a < 10) return { i: 2, text: '5–9 Jahre' };
+  if (a < 15) return { i: 3, text: '10–14 Jahre' };
+  if (a < 16) return { i: 4, text: '15 Jahre' };
+  return { i: 5, text: 'Erwachsene' };
+}
+// Anteil jeder Region an der gesamten Körperoberfläche (%) für die Altersgruppe
+function vkofRegionen(gruppe) {
+  const LB = VORGABEN.vkof.lundBrowder, i = gruppe.i;
+  const bein = LB.oberschenkel[i] + LB.unterschenkel[i];
+  return {
+    kopf: LB.kopf[i] + LB.hals, rumpf_vorne: LB.rumpfVorne, ruecken: LB.ruecken, genital: LB.genital, gesaess: LB.gesaess,
+    arm_re: LB.oberarm + LB.unterarm, arm_li: LB.oberarm + LB.unterarm, hand_re: LB.hand, hand_li: LB.hand,
+    bein_re: bein, bein_li: bein, fuss_re: LB.fuss, fuss_li: LB.fuss,
+  };
+}
+function vkofBerechnen() {
+  const gruppe = vkofAltersgruppe(zustand.patient.alter), anteile = vkofRegionen(gruppe);
+  let summe = 0, angegeben = 0;
+  for (const id of zustand.regionen) {
+    const p = Number(zustand.vkof.anteil[id]);
+    if (zustand.vkof.anteil[id] === undefined || zustand.vkof.anteil[id] === '' || !Number.isFinite(p)) continue;
+    summe += anteile[id] * Math.max(0, Math.min(100, p)) / 100; angegeben++;
+  }
+  const hand = Number(zustand.vkof.hand);
+  return {
+    gruppe, regionen: angegeben ? Math.round(summe * 10) / 10 : null,
+    hand: zustand.vkof.hand !== '' && Number.isFinite(hand) ? Math.round(hand * VORGABEN.vkof.handflaecheProzent * 10) / 10 : null,
+  };
+}
+function vkofText(v) {
+  const teile = [];
+  if (v.regionen != null) teile.push(`nach Regionen (Lund und Browder, ${v.gruppe.text}): etwa ${v.regionen.toLocaleString('de-DE')} %`);
+  if (v.hand != null) teile.push(`nach Handflächenregel: etwa ${v.hand.toLocaleString('de-DE')} %`);
+  return teile;
+}
+function zeigeVkofEingabe() {
+  const anteile = vkofRegionen(vkofAltersgruppe(zustand.patient.alter));
+  $('vkof-eingabe').innerHTML = [...zustand.regionen].map((id) => `
+    <div class="feld" style="margin-top:8px">
+      <label for="vkof-${id}">${esc(REGIONEN[id])} <span class="klein">(Region = ${anteile[id].toLocaleString('de-DE')} % der Körperoberfläche)</span></label>
+      <input id="vkof-${id}" type="number" min="0" max="100" step="5" inputmode="numeric" data-vkof="${id}" value="${esc(zustand.vkof.anteil[id] ?? '')}" placeholder="% dieser Region mit Grad 2–3">
+    </div>`).join('');
+  zeigeVkofErgebnis();
+}
+function zeigeVkofErgebnis() {
+  const v = vkofBerechnen(), t = vkofText(v);
+  $('vkof-ergebnis').innerHTML = (t.length ? `<strong>Geschätzte VKOF (Grad 2–3):</strong><br>${t.map(esc).join('<br>')}` : 'Noch keine Angabe zur VKOF.')
+    + `<br><span class="klein">${VORGABEN.vkof.hinweise.map(esc).join(' ')}${v.gruppe.fehlt ? ' Ohne Altersangabe gelten die Werte für Erwachsene.' : ''}</span>`;
+}
+$('vkof-eingabe').addEventListener('input', (e) => { const id = e.target.dataset.vkof; if (!id) return; zustand.vkof.anteil[id] = e.target.value; zeigeVkofErgebnis(); });
+$('vkof-hand').addEventListener('input', (e) => { zustand.vkof.hand = e.target.value; zeigeVkofErgebnis(); });
+$('alter').addEventListener('input', () => zeigeVkofEingabe());
 zeigeRegionen();
 
 /* ================================================================
@@ -764,297 +851,16 @@ zeigeKlinik();
 /* ================================================================
    Screen 5 · Burn Depth Profiling
    ================================================================ */
-/* ================================================================
-   Burn Depth Mapping: Markierung im Foto aus Pixeln und Farbunterschieden
-   (spec.md, Abschnitt 3d, ENTWURF). Alle Schwellen vorläufig, nicht validiert.
-   ================================================================ */
-const MAPPING = {
-  kante: 360,        // Auswertung auf verkleinertem Bild
-  randAnteil: 0.08,  // Bildrand als Bezug für gesunde Haut
-  klassen: [
-    { id: 'oberflaechlich', name: 'Oberflächlich (Grad 1): gerötet, Haut intakt, keine Blasen', farbe: [143, 184, 232] },
-    { id: 'blasen',         name: 'Grad 2, Blasen: Wundgrund nicht beurteilbar, 2a und 2b nicht sicher unterscheidbar', farbe: [47, 117, 194] },
-    { id: 'weisslich',      name: 'Weißlich: dringend klinisch beurteilen (Rekapillarisierungszeit)', farbe: [190, 140, 230] },
-    { id: 'drittgradig',    name: 'Imponiert drittgradig (Grad 3)', farbe: [11, 47, 92] },
-  ],
-  schwellen: {
-    farbabstand: 14,     // Lab-Abstand zur gesunden Haut, ab dem ein Pixel als verändert gilt
-    farbabstandGlanz: 6, // kleinerer Abstand im Umkreis von Glanzpunkten
-    dunkelAbsolut: 42,   // L darunter = sehr dunkel
-    dunkelRelativ: 30,   // oder so viel dunkler als die gesunde Haut
-    weisslichHeller: 8,  // L mindestens so viel heller als die Haut ...
-    weisslichBlasser: 6, // ... und Farbsättigung mindestens so viel geringer (blasser)
-    roetung: 6,          // a mindestens so viel größer als die Haut ...
-    roetungFarbton: 10,  // ... und Farbton mindestens so viele Grad röter = gerötet (Schatten: meist < 10°)
-    hautMinL: 35,        // dunklere Pixel gelten nicht als Haut (Hintergrund)
-    bezugRotQuantil: 0.4, // gesunde Haut = die 40 % am wenigsten roten Hautpixel (und eher hell)
-    glanzUmgebung: 0.017, // Umgebung für den Glanzvergleich (Anteil der längeren Bildkante)
-    glanzKontrast: 10,   // Glanzpunkt: mindestens so viel heller als die Umgebung ...
-    glanzEntsaettigung: 6, // ... und so viel farbloser
-    glanzMaxFlaeche: 0.004, // größere helle Flächen zählen nicht als Glanzpunkt
-    glanzRadius: 0.04,   // Rückfall-Kreis um Glanzpunkte
-    blaseMaxFaktor: 2.5, // Blase wächst höchstens so weit (x Rückfall-Radius) von den Glanzpunkten
-    blaseTonUnterschied: 2, // Mindestunterschied im Farbton (Grad) Blasendecke vs. Umgebung  // Umkreis um Glanzpunkte (Anteil der längeren Bildkante)
-    minFlaeche: 0.003,   // kleinere Flächen werden entfernt (Anteil der Bildfläche)
-    minMarkiert: 0.015,  // weniger markierte Fläche = nichts abgrenzbar
-    aussageAnteil: 0.02, // Anteil der markierten Fläche, ab dem der Satz erscheint
-  },
-  saetze: {
-    weisslich: 'Weißlich imponierende Bereiche sollten dringend klinisch beurteilt werden (Rekapillarisierungszeit).',
-    blasen: 'Wo Blasen sichtbar sind, ist der Wundgrund auf dem Foto nicht beurteilbar. Eine sichere Unterscheidung zwischen Grad 2a und 2b ist nicht möglich.',
-  },
-};
-
-function rgbZuLab(r, g, b) {
-  const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-  const R = f(r), G = f(g), B = f(b);
-  const X = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047;
-  const Y = 0.2126 * R + 0.7152 * G + 0.0722 * B;
-  const Z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883;
-  const t = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
-  const fx = t(X), fy = t(Y), fz = t(Z);
-  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
-}
-function median(a) { const s = Float32Array.from(a).sort(); return s[Math.floor(s.length / 2)]; }
-
-function weichzeichnen(feld, w, h) { // 3x3-Mittelwert
-  const aus = new Float32Array(feld.length);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let s = 0, n = 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const xx = x + dx, yy = y + dy;
-      if (xx >= 0 && xx < w && yy >= 0 && yy < h) { s += feld[yy * w + xx]; n++; }
-    }
-    aus[y * w + x] = s / n;
-  }
-  return aus;
-}
-
-function mehrheitsfilter(kl, w, h) { // 5x5, Werte 0..4
-  const aus = new Uint8Array(kl.length);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const z = [0, 0, 0, 0, 0];
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-      const xx = x + dx, yy = y + dy;
-      if (xx >= 0 && xx < w && yy >= 0 && yy < h) z[kl[yy * w + xx]]++;
-    }
-    let best = 0; for (let k = 1; k < 5; k++) if (z[k] > z[best]) best = k;
-    aus[y * w + x] = best;
-  }
-  return aus;
-}
-
-function kleineFlaechenEntfernen(kl, w, h, minPx) { return flaechenFiltern(kl, w, h, (g) => g >= minPx); }
-
-// Behält nur zusammenhängende Flächen, für die behalte(größe, berührtRand, wert) wahr ist.
-function flaechenFiltern(kl, w, h, behalte) {
-  const gesehen = new Uint8Array(kl.length), stapel = [];
-  for (let s = 0; s < kl.length; s++) {
-    if (gesehen[s] || kl[s] === 0) continue;
-    const wert = kl[s], teile = [];
-    let rand = false;
-    stapel.push(s); gesehen[s] = 1;
-    while (stapel.length) {
-      const i = stapel.pop(); teile.push(i);
-      const x = i % w, y = (i - x) / w;
-      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) rand = true;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const xx = x + dx, yy = y + dy;
-        if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
-        const j = yy * w + xx;
-        if (!gesehen[j] && kl[j] === wert) { gesehen[j] = 1; stapel.push(j); }
-      }
-    }
-    if (!behalte(teile.length, rand, wert)) for (const i of teile) kl[i] = 0;
-  }
-  return kl;
-}
-
-// Abstand (in Schritten) jedes Pixels zum nächsten Pixel einer Maske, bis maxD.
-function abstandZu(maske, w, h, maxD) {
-  const n = w * h, dist = new Int16Array(n).fill(-1), q = new Int32Array(n);
-  let kopf = 0, ende = 0;
-  for (let i = 0; i < n; i++) if (maske[i]) { dist[i] = 0; q[ende++] = i; }
-  while (kopf < ende) {
-    const i = q[kopf++]; if (dist[i] >= maxD) continue;
-    const x = i % w, y = (i - x) / w;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const xx = x + dx, yy = y + dy;
-      if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
-      const j = yy * w + xx;
-      if (dist[j] < 0) { dist[j] = dist[i] + 1; q[ende++] = j; }
-    }
-  }
-  return dist;
-}
-
-function blasenFlaeche(glanz, L, A, B, haut, w, h, gr, S) {
-  const n = w * h, zone = new Uint8Array(n);
-  const ton = (i) => Math.atan2(B[i], A[i]) * 180 / Math.PI;
-  const maxR = Math.round(gr * S.blaseMaxFaktor);
-  const dist = abstandZu(glanz, w, h, maxR + gr * 2);
-  // Farbton der Blasendecke (dicht an den Glanzpunkten) und der Umgebung (weiter weg)
-  const innen = [], aussen = [];
-  for (let i = 0; i < n; i++) {
-    if (!haut[i] || dist[i] < 0) continue;
-    if (dist[i] >= 1 && dist[i] <= Math.max(2, Math.round(gr / 2))) innen.push(ton(i));
-    else if (dist[i] >= maxR && dist[i] <= maxR + gr * 2) aussen.push(ton(i));
-  }
-  const kreis = () => { // Rückfall: Kreis um die Glanzpunkte
-    for (let i = 0; i < n; i++) if (dist[i] >= 0 && dist[i] <= gr) zone[i] = 1;
-    return zone;
-  };
-  if (innen.length < 5 || aussen.length < 5) return kreis();
-  const tInnen = median(innen), tAussen = median(aussen);
-  if (Math.abs(tInnen - tAussen) < S.blaseTonUnterschied) return kreis();
-  const grenze = (tInnen + tAussen) / 2, richtung = Math.sign(tInnen - tAussen);
-  // Von den Glanzpunkten aus über passende Pixel wachsen
-  const q = []; for (let i = 0; i < n; i++) if (glanz[i]) { zone[i] = 1; q.push(i); }
-  while (q.length) {
-    const i = q.pop(); const x = i % w, y = (i - x) / w;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const xx = x + dx, yy = y + dy;
-      if (xx < 0 || xx >= w || yy < 0 || yy >= h) continue;
-      const j = yy * w + xx;
-      if (zone[j] || dist[j] < 0 || dist[j] > maxR || !haut[j]) continue;
-      if ((ton(j) - grenze) * richtung > 0) { zone[j] = 1; q.push(j); }
-    }
-  }
-  // Löcher schließen / Ränder glätten
-  const glatt = mehrheitsfilter(zone, w, h);
-  for (let i = 0; i < n; i++) zone[i] = glatt[i] || glanz[i] ? 1 : 0;
-  return zone;
-}
-
-function berechneMapping(dataUrl) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onerror = () => reject(new Error('Bildfehler'));
-    img.onload = () => {
-      const f = Math.min(1, MAPPING.kante / Math.max(img.width, img.height));
-      const w = Math.max(8, Math.round(img.width * f)), h = Math.max(8, Math.round(img.height * f));
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0, w, h);
-      const px = ctx.getImageData(0, 0, w, h).data;
-      const n = w * h, S = MAPPING.schwellen;
-
-      const L0 = new Float32Array(n), A0 = new Float32Array(n), B0 = new Float32Array(n);
-      for (let i = 0; i < n; i++) { const lab = rgbZuLab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); L0[i] = lab[0]; A0[i] = lab[1]; B0[i] = lab[2]; }
-      const L = weichzeichnen(L0, w, h), A = weichzeichnen(A0, w, h), B = weichzeichnen(B0, w, h);
-
-      // 1. Hautähnliche Pixel (Farbton zwischen Rot und Gelb, nicht zu dunkel).
-      //    Hintergrund (dunkel, grau, Stoff) gehört nicht dazu.
-      const haut = new Uint8Array(n);
-      const C0 = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        C0[i] = Math.hypot(A0[i], B0[i]);
-        const winkel = Math.atan2(B[i], A[i]) * 180 / Math.PI;
-        if (L[i] > S.hautMinL && A[i] > 3 && B[i] > 3 && A[i] < 55 && B[i] < 55 && winkel > 15 && winkel < 80) haut[i] = 1;
-      }
-
-      // 2. Bezug "gesunde Haut": die weniger roten und helleren hautähnlichen Pixel.
-      //    Fallback: Bildrand, wenn kaum Haut erkannt wird.
-      let Lr, Ar, Br;
-      const hautIdx = []; for (let i = 0; i < n; i++) if (haut[i]) hautIdx.push(i);
-      if (hautIdx.length > n * 0.03) {
-        const aSort = hautIdx.map((i) => A[i]).sort((p, q) => p - q);
-        const lSort = hautIdx.map((i) => L[i]).sort((p, q) => p - q);
-        const aGrenze = aSort[Math.floor(aSort.length * S.bezugRotQuantil)];
-        const lGrenze = lSort[Math.floor(lSort.length * 0.5)];
-        const sel = hautIdx.filter((i) => A[i] <= aGrenze && L[i] >= lGrenze);
-        const basis = sel.length > 50 ? sel : hautIdx.filter((i) => A[i] <= aGrenze);
-        Lr = median(basis.map((i) => L[i])); Ar = median(basis.map((i) => A[i])); Br = median(basis.map((i) => B[i]));
-      } else {
-        const rx = Math.max(2, Math.round(w * MAPPING.randAnteil)), ry = Math.max(2, Math.round(h * MAPPING.randAnteil));
-        const rl = [], ra = [], rb = [];
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-          if (x < rx || x >= w - rx || y < ry || y >= h - ry) { const i = y * w + x; rl.push(L[i]); ra.push(A[i]); rb.push(B[i]); }
-        }
-        Lr = median(rl); Ar = median(ra); Br = median(rb);
-      }
-
-      // 3. Glanzpunkte (Hinweis auf Blasen / feuchten Wundgrund): heller UND farbloser als die
-      //    direkte Umgebung, nicht am Rand zu dunklem Hintergrund, kleine Flächen.
-      const r = Math.max(3, Math.round(Math.max(w, h) * S.glanzUmgebung));
-      const intL = new Float64Array((w + 1) * (h + 1)), intC = new Float64Array((w + 1) * (h + 1)), intD = new Float64Array((w + 1) * (h + 1));
-      for (let y = 0; y < h; y++) {
-        let sL = 0, sC = 0, sD = 0;
-        for (let x = 0; x < w; x++) {
-          const i = y * w + x;
-          sL += L0[i]; sC += C0[i]; sD += L0[i] < S.hautMinL ? 1 : 0;
-          const k = (y + 1) * (w + 1) + x + 1;
-          intL[k] = intL[k - w - 1] + sL; intC[k] = intC[k - w - 1] + sC; intD[k] = intD[k - w - 1] + sD;
-        }
-      }
-      const box = (arr, x0, y0, x1, y1) => arr[y1 * (w + 1) + x1] - arr[y0 * (w + 1) + x1] - arr[y1 * (w + 1) + x0] + arr[y0 * (w + 1) + x0];
-      const glanz = new Uint8Array(n);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(w, x + r + 1), y1 = Math.min(h, y + r + 1);
-        const anz = (x1 - x0) * (y1 - y0);
-        if (box(intD, x0, y0, x1, y1) > 0) continue; // dunkler Hintergrund in der Nähe
-        const mL = box(intL, x0, y0, x1, y1) / anz, mC = box(intC, x0, y0, x1, y1) / anz;
-        if (L0[i] - mL > S.glanzKontrast && C0[i] < mC - S.glanzEntsaettigung && L0[i] > Lr - 10) glanz[i] = 1;
-      }
-      flaechenFiltern(glanz, w, h, (g) => g <= n * S.glanzMaxFlaeche);
-      // Blasenfläche: von den Glanzpunkten aus wachsen, solange der Farbton dem der Blasendecke
-      // entspricht (die Blase hat meist einen anderen Farbton als die gerötete Haut drumherum).
-      const gr = Math.max(2, Math.round(Math.max(w, h) * S.glanzRadius));
-      const glanzZone = blasenFlaeche(glanz, L, A, B, haut, w, h, gr, S);
-
-      // 4. Einteilung: 0 nichts, 1 oberflächlich, 2 Blasen, 3 weißlich, 4 drittgradig
-      //    Rötung wird am FARBTON gemessen, nicht an der Helligkeit: Schatten machen Haut
-      //    dunkler, verschieben den Farbton aber kaum. Gerötete Haut ist deutlich "röter" im Farbton.
-      const tonRef = Math.atan2(Br, Ar) * 180 / Math.PI;
-      const cRef = Math.hypot(Ar, Br);
-      let kl = new Uint8Array(n);
-      for (let i = 0; i < n; i++) {
-        const dL = L[i] - Lr, dA = A[i] - Ar, dB = B[i] - Br;
-        const dE = Math.sqrt(dL * dL + dA * dA + dB * dB);
-        const tonDiff = tonRef - Math.atan2(B[i], A[i]) * 180 / Math.PI; // > 0 = röter als gesunde Haut
-        if (L[i] < Math.min(Lr - S.dunkelRelativ, S.dunkelAbsolut)) { kl[i] = 4; continue; }
-        if (glanzZone[i] && haut[i] && dE >= S.farbabstandGlanz) { kl[i] = 2; continue; }
-        if (dL > S.weisslichHeller && Math.hypot(A[i], B[i]) < cRef - S.weisslichBlasser && L[i] > S.hautMinL) kl[i] = 3;
-        else if (haut[i] && tonDiff >= S.roetungFarbton && dA > S.roetung) kl[i] = 1;
-      }
-      kl = mehrheitsfilter(kl, w, h);
-      // Kleine Flächen entfernen. Dunkle oder weißliche Flächen, die den Bildrand berühren,
-      // gelten als Hintergrund (die Wunde soll vollständig im Bild sein).
-      const minPx = Math.round(n * S.minFlaeche);
-      kl = flaechenFiltern(kl, w, h, (g, rand, wert) => g >= minPx && !(rand && (wert === 3 || wert === 4)));
-
-      const zaehler = [0, 0, 0, 0, 0];
-      for (let i = 0; i < n; i++) zaehler[kl[i]]++;
-      const markiert = n - zaehler[0];
-      const gefunden = markiert / n >= S.minMarkiert;
-
-      // Überlagerung als durchsichtiges PNG
-      const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
-      const octx = oc.getContext('2d'); const od = octx.createImageData(w, h);
-      for (let i = 0; i < n; i++) {
-        if (!gefunden || kl[i] === 0) continue;
-        const farbe = MAPPING.klassen[kl[i] - 1].farbe;
-        od.data[i * 4] = farbe[0]; od.data[i * 4 + 1] = farbe[1]; od.data[i * 4 + 2] = farbe[2]; od.data[i * 4 + 3] = 140;
-      }
-      octx.putImageData(od, 0, 0);
-      resolve({
-        w, h, gefunden, klassen: kl,
-        anteile: [1, 2, 3, 4].map((k) => (markiert ? zaehler[k] / markiert : 0)),
-        markiertAnteil: markiert / n,
-        overlay: oc.toDataURL('image/png'),
-      });
-    };
-    img.src = dataUrl;
-  });
-}
 
 async function sorgeFuerMapping() {
   if (!zustand.foto || zustand.mapping || zustand.mappingLaeuft) return;
   const foto = zustand.foto;
   zustand.mappingLaeuft = true;
   try {
-    const m = await berechneMapping(foto);
+    // Mit KI: Claude markiert, Kanten werden an Farbgrenzen angelegt. Ohne KI oder bei Fehler: Farbanalyse.
+    let m = null;
+    if (KI_VERFUEGBAR) { try { m = await kiSegmentierung(await ladeBild(foto)); } catch { m = null; } }
+    if (!m) m = await berechneMapping(foto);
     if (zustand.foto === foto) zustand.mapping = m;
   } catch { /* ohne Mapping weiter */ }
   zustand.mappingLaeuft = false;
@@ -1066,7 +872,9 @@ function mappingKarteHTML(m) {
     `<li><i style="background:rgb(${k.farbe.join(',')})"></i><span>${esc(k.name)}${m.gefunden ? ` · <strong>${Math.round(m.anteile[i] * 100)} %</strong>` : ''}</span></li>`).join('');
   return `
     <h3>Burn Depth Mapping · Tiefenkarte</h3>
-    <p class="klein" style="margin:-4px 0 10px">Farbbasierte Markierung direkt im Foto, berechnet aus Pixeln und Farbunterschieden zur gesunden Haut am Bildrand. Vorschlag zur Orientierung, keine Messung.</p>
+    <p class="klein" style="margin:-4px 0 10px">${m.quelle === 'ki'
+      ? 'Markierung durch die KI (Claude), Ränder an die Farbgrenzen im Foto angelegt.'
+      : 'Farbbasierte Markierung direkt im Foto, berechnet aus Pixeln und Farbunterschieden zur gesunden Haut.'} Vorschlag zur Orientierung, keine Messung.</p>
     <div class="karte-tiefen mapping">
       <img src="${zustand.foto}" alt="Foto mit Tiefenmarkierung">
       ${m.gefunden ? `<img class="overlay" src="${m.overlay}" alt="">` : ''}
@@ -1373,6 +1181,9 @@ function zeigeBericht() {
     </dl>
     <h3>Körperregion(en)</h3>
     <p style="margin:0">${esc(regionenText().join(', ') || 'nicht angegeben')}</p>
+    <h3>Verbrannte Körperoberfläche (VKOF, Grad 2–3) · Schätzung</h3>
+    <p style="margin:0">${(() => { const t = vkofText(vkofBerechnen()); return t.length ? t.map(esc).join('<br>') : 'nicht angegeben'; })()}</p>
+    <p class="klein" style="margin:4px 0 0">${VORGABEN.vkof.hinweise.map(esc).join(' ')}</p>
     <h3>Foto</h3>
     ${zustand.foto ? `<img class="bericht-foto" src="${zustand.foto}" alt="Aufgenommenes Foto">` : ''}
     <p class="klein">Bildprüfung: ${esc(pruefText)}</p>
@@ -1387,9 +1198,16 @@ function zeigeBericht() {
 }
 $('btn-drucken').addEventListener('click', () => window.print());
 $('btn-neustart').addEventListener('click', () => {
-  if (!confirm('Alle Angaben verwerfen und neu beginnen?')) return;
+  // Mit zweitem Klick bestätigen (Bestätigungsfenster sind in manchen Browsern gesperrt)
+  const k = $('btn-neustart');
+  if (!k.dataset.scharf) {
+    k.dataset.alt = k.textContent; k.dataset.scharf = '1'; k.textContent = 'Wirklich alles verwerfen? Nochmal klicken';
+    setTimeout(() => { if (k.dataset.scharf) { delete k.dataset.scharf; k.textContent = k.dataset.alt; } }, 3000);
+    return;
+  }
+  delete k.dataset.scharf; k.textContent = k.dataset.alt;
   zustand = neuerZustand();
-  $('alter').value = ''; $('unfallzeit').value = ''; zeigeSeitUnfall();
+  $('alter').value = ''; $('unfallzeit').value = ''; $('vkof-hand').value = ''; zeigeSeitUnfall();
   document.querySelectorAll('#geschlecht input').forEach((i) => { i.checked = false; });
   $('klinik-form').reset(); zeigeKlinik();
   $('datei').value = ''; $('foto-bereich').classList.add('versteckt'); $('btn-foto').textContent = 'Wunde fotografieren / Bild wählen';
