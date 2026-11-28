@@ -219,17 +219,21 @@
   .vkof-zahl { font-size: 2.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
   .vkof-text { font-size: 1.05rem; font-weight: 600; }
   .cdss-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 14px; }
-  .cdss-kachel { border: 1px solid var(--rand); border-left-width: 6px; border-radius: 10px; padding: 10px 12px; background: #fff; }
+  .cdss-kachel { border: 1px solid var(--rand); border-radius: 8px; padding: 10px 12px; background: #fff; }
+  .cdss-titel::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--akzent); }
+  .st-ja .cdss-titel::before { background: #b3261e; }
+  .st-pruefen .cdss-titel::before { background: #c77700; }
+  .st-nein .cdss-titel::before { background: #2e7d4f; }
   .cdss-kachel ul { margin: 4px 0 8px; padding-left: 18px; font-size: 0.92rem; }
   .cdss-kachel p { margin: 4px 0 0; }
   .cdss-kopf { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--leise); }
   .cdss-titel { font-weight: 700; font-size: 1.02rem; margin: 2px 0 6px; }
-  .st-ja { border-left-color: #b3261e; background: #fdf1f0; }
+  .st-ja { background: #fdf1f0; }
   .st-ja .cdss-titel { color: #8c1d18; }
-  .st-pruefen { border-left-color: #c77700; background: var(--warnung-bg); }
+  .st-pruefen { background: var(--warnung-bg); }
   .st-pruefen .cdss-titel { color: var(--warnung); }
-  .st-nein { border-left-color: #2e7d4f; background: #eef8f1; }
-  .st-unbekannt, .st-info { border-left-color: var(--akzent); background: var(--akzent-hell); }
+  .st-nein { background: #eef8f1; }
+  .st-unbekannt, .st-info { background: var(--akzent-hell); }
   .cdss-check { margin: 0; padding-left: 22px; }
   .cdss-check li { margin-bottom: 6px; }
   table.absi { border-collapse: collapse; width: 100%; max-width: 560px; font-size: 0.92rem; }
@@ -238,16 +242,12 @@
   @media print { .cdss-kachel { break-inside: avoid; } .vkof-gross { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 
   /* ---------- Feinschliff (Optik) ---------- */
-  body { background: linear-gradient(180deg, #eef4fb 0%, var(--bg) 220px); }
-  h1 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
-  h1::before { content: ""; width: 26px; height: 26px; border-radius: 8px; flex: none;
-    background: linear-gradient(135deg, #2f75c2, #083f78); box-shadow: inset 0 0 0 5px rgba(255,255,255,0.28); }
-  .karte { border-color: #e1e9f3; box-shadow: 0 1px 2px rgba(19,35,58,0.05), 0 6px 20px rgba(19,35,58,0.05); }
+  h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.01em; }
+  .karte { border-color: #dde5ee; box-shadow: none; }
   .btn { border-radius: 12px; transition: transform 0.08s ease, background 0.15s ease; }
   .btn:active:not(:disabled) { transform: scale(0.98); }
   .btn:focus-visible, .korr-knopf:focus-visible { outline: 3px solid #8fb8e6; outline-offset: 2px; }
-  .navleiste { background: rgba(255,255,255,0.82); -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px);
-    border-top-color: rgba(19,35,58,0.08); box-shadow: 0 -4px 18px rgba(19,35,58,0.06); }
+  .navleiste { background: #fff; border-top-color: var(--rand); }
   .chips span { transition: background 0.12s ease, border-color 0.12s ease; }
   .chips label:hover span { border-color: #9db3cc; }
   /* Umschalter für die Art der Erfassung (iOS-Segment) */
@@ -255,10 +255,9 @@
   .segment label { position: relative; }
   .segment input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
   .segment span { display: flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 9px; font-weight: 600; color: var(--leise); transition: all 0.15s ease; }
-  .segment input:checked + span { background: #fff; color: var(--akzent-dunkel); box-shadow: 0 1px 3px rgba(19,35,58,0.15), 0 1px 1px rgba(19,35,58,0.05); }
+  .segment input:checked + span { background: #fff; color: var(--akzent-dunkel); box-shadow: 0 0 0 1px #c9d6e6; }
   .segment input:focus-visible + span { outline: 3px solid #8fb8e6; outline-offset: 1px; }
   .modus-karte { border-color: #e1e9f3; padding: 12px; }
-  .cdss-kachel { box-shadow: 0 1px 2px rgba(19,35,58,0.05); }
   @media (prefers-reduced-motion: reduce) { .btn, .chips span, .segment span { transition: none; } }
 
   @media (max-width: 600px) {
@@ -306,7 +305,7 @@
   <section class="screen" id="screen-1" aria-labelledby="t1">
     <div class="karte modus-karte">
       <div class="segment" id="modus" role="radiogroup" aria-label="Art der Erfassung">
-        <label><input type="radio" name="modus" value="schnell"><span>⚡ Schnellmodus</span></label>
+        <label><input type="radio" name="modus" value="schnell"><span>Schnellmodus</span></label>
         <label><input type="radio" name="modus" value="voll" checked><span>Vollständig</span></label>
       </div>
       <p class="klein" style="margin:8px 2px 0" id="modus-hinweis"></p>
@@ -743,8 +742,8 @@ function setzeModus(schnell) {
   document.body.classList.toggle('schnell', schnell);
   document.querySelectorAll('#modus input').forEach((i) => { i.checked = (i.value === 'schnell') === schnell; });
   $('modus-hinweis').textContent = schnell
-    ? 'Alter → Region → Foto → Bericht. Die VKOF errechnet die App aus dem Foto.'
-    : 'Mit Unfallhergang, Risikofaktoren und Klinik – für vollständige Empfehlungen.';
+    ? 'Nur Alter, Region und Foto. Danach folgt direkt der Bericht.'
+    : 'Mit Unfallhergang, Risikofaktoren und klinischem Befund.';
   zeigeSchritte(); aktualisiereNav();
 }
 $('modus').addEventListener('change', (e) => { if (e.target.name === 'modus') setzeModus(e.target.value === 'schnell'); });
@@ -1886,8 +1885,8 @@ function cdssHTML(c) {
   const z = c.zentrum;
   return `
     <section class="cdss">
-      <div class="cdss-band"><span class="nur-voll">Entscheidungsunterstützung · ENTWURF nach AWMF-Leitlinien 044-001 (Erwachsene) und 006-128 (Kinder) · vom Medizin-Team zu prüfen · ersetzt keine ärztliche Entscheidung</span><span class="nur-schnell">ENTWURF nach AWMF-Leitlinie · ersetzt keine ärztliche Entscheidung</span></div>
-      ${SCHNELL ? '<p class="meldung" style="margin:0 0 10px"><strong>Schnellmodus:</strong> ohne Unfallhergang, Risikofaktoren und Klinik – Empfehlungen unvollständig.</p>' : ''}
+      <div class="cdss-band"><span class="nur-voll">Entscheidungsunterstützung · ENTWURF nach AWMF-Leitlinien 044-001 (Erwachsene) und 006-128 (Kinder) · vom Medizin-Team zu prüfen · ersetzt keine ärztliche Entscheidung</span><span class="nur-schnell">Entwurf nach AWMF-Leitlinie, ersetzt keine ärztliche Entscheidung.</span></div>
+      ${SCHNELL ? '<p class="meldung" style="margin:0 0 10px"><strong>Schnellmodus.</strong> Unfallhergang, Risikofaktoren und klinischer Befund fehlen, die Empfehlungen sind deshalb unvollständig.</p>' : ''}
       ${vkofBlock}
       ${c.kind ? `<div class="info" style="margin-top:8px"><strong>Kind (unter 16 Jahren)</strong> · Schwellen der Kinder-Leitlinie, Kinder-Berechnung der Flüssigkeit, kein ABSI.<ul>${VORGABEN.vkof.kinderHinweise.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
       <div class="cdss-raster">
