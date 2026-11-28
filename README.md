@@ -9,6 +9,7 @@ Prototyp für den AKKI Hackathon 2026.
 | | |
 |---|---|
 | **Online ausprobieren** | **https://wund-ai.vercel.app** (am Laptop zwei bedienbare iPhones, am Handy die App bildschirmfüllend) · QR-Code unten |
+| **Präsentation** | [PowerPoint herunterladen](https://wund-ai.vercel.app/burnlens-praesentation.pptx) (2,7 MB, auch auf der Präsentationsseite verlinkt) |
 | **Lokal starten** | `node --env-file=.env server.js`, dann http://localhost:3000 |
 | **Für wen** | Notärztinnen und Notärzte, Notfallsanitäterinnen und Notfallsanitäter, Klinik (Notaufnahme, Verbrennungsmedizin) |
 | **Ausführlich** | [Bedienung Schritt für Schritt](docs/BEDIENUNG.md) · [Technik, Modell und Messwerte](docs/TECHNIK.md) · [Medizinische Vorgaben](spec.md) · [Literatur](LITERATUR.md) |

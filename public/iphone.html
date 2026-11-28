@@ -51,6 +51,10 @@
   .qr { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--leise); font-size: 0.72rem; }
   .qr img { border: 1px solid var(--linie); border-radius: 6px; background: #fff; }
   .qr:focus-visible { outline: 2px solid var(--akzent); outline-offset: 3px; }
+  .datei { margin: 0 0 4px; font-size: 0.85rem; }
+  .datei a { color: var(--akzent); font-weight: 600; text-decoration: none; }
+  .datei a:hover { text-decoration: underline; }
+  .datei span { color: var(--leise); font-weight: 400; }
   .buehne { display: flex; justify-content: center; align-items: flex-start; gap: clamp(20px, 3vw, 48px); min-width: 0; }
   figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
   figcaption { margin-top: 12px; font-size: 0.88rem; color: var(--leise); }
@@ -97,6 +101,7 @@
       </a>
     </div>
     <p class="absatz">Die App schätzt bei Verbrennungen die verbrannte Körperoberfläche (VKOF) aus einem Foto und leitet daraus Empfehlungen nach den AWMF-Leitlinien 044-001 und 006-128 ab. Beide Geräte rechts lassen sich bedienen.</p>
+    <p class="datei"><a href="burnlens-praesentation.pptx" download>Präsentation herunterladen <span>(PowerPoint, 2,7 MB)</span></a></p>
 
     <h2>Was eingegeben wird und was herauskommt</h2>
     <table>
@@ -110,7 +115,7 @@
       <li>Die Fläche aus dem Foto weicht am einzelnen Bild im Mittel um rund 16 Prozentpunkte ab. Die Markierung muss ärztlich geprüft werden.</li>
       <li>Drittgradige Areale werden im Foto oft nicht erkannt.</li>
       <li>Alle Schwellen sind ein Entwurf und vom Medizin-Team zu prüfen.</li>
-      <li>Das Foto wird auf dem Gerät ausgewertet und nicht hochgeladen.</li>
+      <li>Am Laptop wird das Foto auf dem Gerät ausgewertet. Auf Handys geht ein verkleinertes Bild zur Bildanalyse an den Server und wird dort nicht gespeichert.</li>
     </ul>
 
     <p class="hinweis">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</p>
