@@ -1,4 +1,4 @@
-// Wund-AI · Burn Depth Mapping (wird von index.html und markieren.html genutzt)
+// BurnLens · Burn Depth Mapping (wird von index.html und markieren.html genutzt)
 // Regeln: spec.md, Abschnitt 3d. ENTWURF, nicht validiert.
 
 /* ================================================================

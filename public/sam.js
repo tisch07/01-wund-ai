@@ -1,4 +1,4 @@
-// Wund-AI · Bildmerkmale aus dem vortrainierten Segmentierungsmodell SlimSAM (Apache-2.0)
+// BurnLens · Bildmerkmale aus dem vortrainierten Segmentierungsmodell SlimSAM (Apache-2.0)
 // Läuft komplett im Browser (ONNX Runtime, WebAssembly). Alle Dateien liegen in public/vendor/,
 // es wird nichts aus dem Internet geladen und das Foto verlässt das Gerät nicht.
 //

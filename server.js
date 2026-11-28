@@ -1,4 +1,4 @@
-// Wund-AI · Prototyp-Server
+// BurnLens · Prototyp-Server
 // Liefert die Seite aus public/ aus. Hochgeladene Bilder werden weder gespeichert noch geloggt.
 // Start: node --env-file=.env server.js
 
@@ -118,8 +118,8 @@ async function markierWerkzeug(req, res, url) {
     // ziel 'sam': Modell mit SAM-Merkmalen in eigene Datei (das bisherige Modell bleibt als Rückfall erhalten)
     const sam = d.ziel === 'sam';
     const inhalt = sam
-      ? `// Wund-AI · Gelerntes Modell MIT SAM-Merkmalen (SlimSAM, sam.js) für das Burn Depth Mapping (ENTWURF, nicht validiert)\n${kopf}\n// Zum Abschalten: die Zeile unten auskommentieren (dann gilt das bisherige Modell aus modell.js).\nMAPPING.modellSam = ${JSON.stringify(m)};\n`
-      : `// Wund-AI · Gelerntes Modell für das Burn Depth Mapping (ENTWURF, nicht validiert)\n${kopf}\n// Zum Abschalten: die Zeile unten auskommentieren (dann gelten nur die Farbregeln).\nMAPPING.modell = ${JSON.stringify(m)};\n`;
+      ? `// BurnLens · Gelerntes Modell MIT SAM-Merkmalen (SlimSAM, sam.js) für das Burn Depth Mapping (ENTWURF, nicht validiert)\n${kopf}\n// Zum Abschalten: die Zeile unten auskommentieren (dann gilt das bisherige Modell aus modell.js).\nMAPPING.modellSam = ${JSON.stringify(m)};\n`
+      : `// BurnLens · Gelerntes Modell für das Burn Depth Mapping (ENTWURF, nicht validiert)\n${kopf}\n// Zum Abschalten: die Zeile unten auskommentieren (dann gelten nur die Farbregeln).\nMAPPING.modell = ${JSON.stringify(m)};\n`;
     fs.writeFileSync(path.join(PUBLIC_DIR, sam ? 'modell-sam.js' : 'modell.js'), inhalt);
     return json(200, { ok: true, bytes: inhalt.length });
   }
@@ -359,7 +359,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log('\nWund-AI läuft (Prototyp – nur Testdaten).\n');
+  console.log('\nBurnLens läuft (Prototyp – nur Testdaten).\n');
   console.log(`  Am Laptop:            http://localhost:${PORT}`);
   for (const liste of Object.values(os.networkInterfaces())) {
     for (const a of liste || []) {

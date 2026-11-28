@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><title>Wund-AI · Anmeldung</title>
+<meta name="robots" content="noindex, nofollow"><title>BurnLens · Anmeldung</title>
 <style>
 :root{--bg:#f5f8fc;--card:#fff;--fg:#13233a;--muted:#55677f;--line:#d3deeb;--accent:#0b5cad;--dark:#083f78;--err-bg:#fdecea;--err:#8a1f14;--note-bg:#fff4d6;--note:#6b4e00}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1726;--card:#14233a;--fg:#e5edf7;--muted:#9db0c8;--line:#263a58;--accent:#5aa5f0;--dark:#9cc8f7;--err-bg:#3b1a17;--err:#f2b3ac;--note-bg:#3a2d10;--note:#f0c36a}}
@@ -15,7 +15,7 @@ button[disabled]{opacity:.6;cursor:wait}.fehler{background:var(--err-bg);color:v
 #app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}
 </style></head><body>
 <div id="login"><div class="hinweis">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</div>
-<main><div class="karte"><h1>Wund-AI</h1><p>Bitte mit den Zugangsdaten anmelden, die Sie vom Team erhalten haben.</p>
+<main><div class="karte"><h1>BurnLens</h1><p>Bitte mit den Zugangsdaten anmelden, die Sie vom Team erhalten haben.</p>
 <form id="f" autocomplete="on"><label for="u">Benutzername</label><input id="u" name="username" autocomplete="username" autocapitalize="none" required>
 <label for="p">Passwort</label><input id="p" name="password" type="password" autocomplete="current-password" required>
 <button id="b" type="submit">Anmelden</button><div id="e" class="fehler" role="alert" hidden></div></form></div></main></div>
@@ -35,7 +35,7 @@ document.getElementById('f').addEventListener('submit',async ev=>{
   try{
     if(!window.crypto||!crypto.subtle) throw new Error('kein-krypto');
     const html=await oeffnen(document.getElementById('u').value,document.getElementById('p').value);
-    const fr=document.createElement('iframe');fr.id='app';fr.title='Wund-AI';fr.srcdoc=html;
+    const fr=document.createElement('iframe');fr.id='app';fr.title='BurnLens';fr.srcdoc=html;
     document.body.appendChild(fr);document.getElementById('login').hidden=true;
   }catch(x){
     err.textContent=x&&x.message==='kein-krypto'?'Dieser Browser kann die Anmeldung nicht prüfen. Bitte die Seite über https öffnen oder einen aktuellen Browser nutzen.':'Benutzername oder Passwort stimmen nicht.';

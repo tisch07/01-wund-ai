@@ -1,4 +1,4 @@
-# Wund-AI
+# BurnLens
 
 **Verbrennungen einschätzen: verbrannte Körperoberfläche aus dem Foto, Empfehlung nach Leitlinie.**
 Prototyp für den AKKI Hackathon 2026.
@@ -26,7 +26,7 @@ Prototyp für den AKKI Hackathon 2026.
 
 Bei Verbrennungen entscheidet die **verbrannte Körperoberfläche (VKOF)** über fast alles: ob der Patient in ein Zentrum für Schwerbrandverletzte gehört, wie viel Volumen er braucht, ob die Intensivstation nötig ist. Am Einsatzort wird die VKOF häufig falsch geschätzt, bei Kindern meist zu hoch. Eine Unterschätzung führt zu zu wenig Therapie, eine Überschätzung bindet Plätze in den Zentren.
 
-Wund-AI errechnet die VKOF **automatisch aus einem Foto** und leitet daraus Empfehlungen nach den AWMF-Leitlinien **044-001** (Erwachsene) und **006-128** (Kinder) ab. Das Foto wird **auf dem Gerät** ausgewertet und nie hochgeladen.
+BurnLens errechnet die VKOF **automatisch aus einem Foto** und leitet daraus Empfehlungen nach den AWMF-Leitlinien **044-001** (Erwachsene) und **006-128** (Kinder) ab. Das Foto wird **auf dem Gerät** ausgewertet und nie hochgeladen.
 
 ## So sieht es aus
 

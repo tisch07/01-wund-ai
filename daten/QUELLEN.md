@@ -1,4 +1,4 @@
-# Datenquellen Wund-AI
+# Datenquellen BurnLens
 
 ## Im Repo
 | Ordner | Inhalt | Herkunft und Lizenz |

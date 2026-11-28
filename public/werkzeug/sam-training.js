@@ -1,4 +1,4 @@
-// Wund-AI · Training und ehrliche Messung: bisherige Merkmale vs. bisherige + SAM-Merkmale
+// BurnLens · Training und ehrliche Messung: bisherige Merkmale vs. bisherige + SAM-Merkmale
 // Aufruf im Browser auf http://localhost:3000 (nur am eigenen Rechner, private Bilder sind nur dort lesbar):
 //   const t = await import('/werkzeug/sam-training.js'); await t.vorbereiten(); await t.kreuzvalidierung(); await t.endmodell();
 // Fortschritt: window.SAMTRAINING.status

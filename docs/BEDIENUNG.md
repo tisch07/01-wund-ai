@@ -193,7 +193,7 @@ Farbpunkte vor den Kachelüberschriften: **rot** = indiziert, **orange** = prüf
 ## Auf dem iPhone
 
 1. https://wund-ai.vercel.app in **Safari** öffnen. Am Handy erscheint die App bildschirmfüllend im Schnellmodus.
-2. Teilen-Symbol → **„Zum Home-Bildschirm“** → Hinzufügen. Die App heißt dort „Wund-AI“ und öffnet ohne Browserleiste.
+2. Teilen-Symbol → **„Zum Home-Bildschirm“** → Hinzufügen. Die App heißt dort „BurnLens“ und öffnet ohne Browserleiste.
 3. Das Foto direkt mit der Kamera aufnehmen oder aus den Fotos wählen.
 
 Die Oberfläche hält Kamerakerbe und Home-Leiste frei, Eingabefelder zoomen nicht, alle Knöpfe sind mindestens 44 Punkte hoch.

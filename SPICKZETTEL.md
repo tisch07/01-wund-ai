@@ -1,4 +1,4 @@
-# Spickzettel Wund-AI · 8 Stunden
+# Spickzettel BurnLens · 8 Stunden
 
 Acht Blöcke. Jeden Prompt in Claude Code kopieren, das Ergebnis prüfen, dann weiter. Wer schneller ist, überspringt die Prompts und baut frei, die „Fertig, wenn“-Punkte gelten trotzdem.
 

@@ -1,4 +1,4 @@
-// Wund-AI · Gelerntes Modell für das Burn Depth Mapping (ENTWURF, nicht validiert)
+// BurnLens · Gelerntes Modell für das Burn Depth Mapping (ENTWURF, nicht validiert)
 // Vier Entscheidungswälder je Teilfläche (Superpixel, ca. 400 pro Bild), je 25 Bäume:
 //   1. Körper ja/nein (gelernt aus 13 Körperumrissen + Wundflächen)
 //   2. verbrannt ja/nein, Schwelle 0,6 = eingestellt auf richtige Fläche (weder Über- noch Unterschätzung)

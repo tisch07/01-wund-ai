@@ -1,4 +1,4 @@
-﻿# App-Konzept Wund-AI
+﻿# App-Konzept BurnLens
 
 > Zielbild der App. Medizinische Inhalte (Klassen, Pflichtsätze, Schwellenwerte) stehen verbindlich in `spec.md`.
 > Status: Entwurf des Teams.

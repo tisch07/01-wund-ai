@@ -1,4 +1,4 @@
-// Wund-AI · Gelerntes Modell MIT SAM-Merkmalen (SlimSAM, sam.js) für das Burn Depth Mapping (ENTWURF, nicht validiert)
+// BurnLens · Gelerntes Modell MIT SAM-Merkmalen (SlimSAM, sam.js) für das Burn Depth Mapping (ENTWURF, nicht validiert)
 // Vier Entscheidungswälder je Teilfläche (Superpixel, ca. 400 pro Bild), je 25 Bäume, Merkmale: 28 Farb-/Formmerkmale + 256 SAM-Merkmale
 // (SlimSAM, vortrainiert, Apache-2.0, läuft im Browser über sam.js). Schwellen: verbrannt 0,4 · Grad 3 0,3 · Grad 2–3 ab 30 % der Bäume.
 // Gelernt am 28.11.2026 an 49 Bildern (36 Team-Markierungen + 13 eigene Fotos, von Claude markiert, bitte prüfen).
