@@ -364,6 +364,7 @@ Auf Wunsch der Teamleitung (28.11.2026).
 - **Grenzen (bitte prüfen):**
   - Die DGV-Seite heißt „Einige Brandverletztenzentren in Deutschland“ und ist vielleicht nicht vollständig.
   - Die Telefonnummer ist die **allgemeine Nummer des Zentrums** laut DGV. Eine eigene Nummer der Notaufnahme oder des Schockraums ist dort nicht gelistet. Für die Ankündigung sollten das Team bzw. die Zentren die richtige Nummer bestätigen.
+  - Unfallkrankenhaus Berlin: Nummer vom Team auf **030 5681-4145** korrigiert (28.11.2026); die DGV-Liste nennt noch 030 5681-3501.
   - Ausnahmen laut DGV: München Bogenhausen mit Dienstarzt-Nummer (Stützpunkt 089 9270-6250), Mannheim (Kinder) nur mit Terminnummer, Koblenz zurzeit 0 Betten (wird deshalb nicht vorgeschlagen).
   - Freie Betten kennt die App nicht, deshalb vor dem Transport anmelden bzw. die Bettenvermittlung anrufen.
   - Ältere Quellen nennen für die Feuerwehr Hamburg 040 42851-3998. Die DGV-Seite nennt aktuell -4950.
