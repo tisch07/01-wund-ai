@@ -109,6 +109,10 @@ Darunter erscheinen:
 
 **Körperregion automatisch erkannt:** Zeigt ein Foto genug vom Körper (z. B. Oberkörper, ganzer Arm mit Schulter), erkennt die App die Körperhaltung und trägt die sichtbaren Regionen selbst ein, mit „Ansicht von vorne“ oder „von hinten“. Darunter steht, wo die Verbrennung vor allem liegt. Bitte prüfen: **„Regionen stimmen“** antippen oder unten ändern. Bei Nahaufnahmen (nur Wunde, Hand, Finger) erkennt die App keine Region und bittet darum, sie zu wählen.
 
+**Kontrollschätzung von Hand (aufklappen, freiwillig):** Im Körperschema die verbrannten Flächen antippen. Jedes Antippen färbt stärker: ¼ → ½ → ¾ → ganz → wieder leer. Auf dem Handy zur Rückseite wischen. Kleine oder verstreute Areale mit **+ / −** als Handflächen zählen (eine Patientenhand mit Fingern ≈ 1 %). Die App vergleicht mit dem Foto. Bei 5 Prozentpunkten Unterschied oder mehr erscheint ein Hinweis, auch im Bericht. Die Empfehlungen rechnen weiter mit der VKOF aus dem Foto.
+
+**Ohne Internet:** Einmal mit Internet öffnen, danach geht es auch offline. Ohne Netz ist die Bildanalyse auf dem Handy ungenauer (ohne SAM). Die App zeigt das an.
+
 **Tipps für gute Fotos:** senkrecht über der Wunde, ganze Wunde im Bild, gleichmäßiges Licht ohne harte Schatten, nicht gegen das Licht, ruhig halten.
 
 <br clear="right">
@@ -123,6 +127,10 @@ Darunter erscheinen:
 | dunkelblau | Imponiert drittgradig (Grad 3) | wird im Foto oft unterschätzt |
 
 ---
+
+**Schnellmodus, Schritt 1 „Kurz abfragen“:** sechs Ja/Nein-Fragen (ABCD gestört, Inhalationstrauma, Strom/Blitz, Verätzung, zirkulär, Begleitverletzungen). Sie füllen dieselben Angaben wie im vollständigen Modus. Unbeantwortet gilt als „unklar“.
+
+**Kurze Übergabe:** Oben im Bericht steht die Übergabe nach ATMIST (Alter, Zeit, Mechanismus, Verletzungen, Zeichen, Therapie). **Kopieren**, **Teilen** (nur Text an eine App deiner Wahl) oder **Drucken / PDF**.
 
 ## Schritt 4 · Klinik
 

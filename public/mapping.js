@@ -267,6 +267,8 @@ const SAM_SERVER = {
 async function berechneMapping(dataUrl) {
   const img = await ladeBild(dataUrl);
   const ort = samOrt();
+  // Ohne Internet kann der Server nicht rechnen: sofort ohne SAM (statt auf eine Zeitüberschreitung zu warten)
+  if (ort === 'server' && navigator.onLine === false) { const m = analysiereBild(img); m.samFehler = true; return m; }
   if (MAPPING.modellSam && ort && (ort === 'server' || window.SAM)) {
     if (ort === 'geraet') sitzung.setze(SAM_SPEICHER.laeuft, '1');
     try {

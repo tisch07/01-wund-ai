@@ -273,6 +273,52 @@
   .segment input:checked + span { background: #fff; color: var(--akzent-dunkel); box-shadow: 0 0 0 1px #c9d6e6; }
   .segment input:focus-visible + span { outline: 3px solid #8fb8e6; outline-offset: 1px; }
   .modus-karte { border-color: #e1e9f3; padding: 12px; }
+  /* Kontrollschätzung (Körperschema zum Einzeichnen) */
+  details.kontrolle { margin-top: 18px; border: 1px solid var(--rand); border-radius: 10px; padding: 10px 12px; background: #fff; }
+  details.kontrolle > summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+  .ks-figuren { display: flex; gap: 12px; justify-content: center; margin: 10px 0 4px; }
+  .ks-figuren figure { margin: 0; flex: 1 1 0; max-width: 200px; text-align: center; }
+  .ks-figuren figcaption { font-size: 0.85rem; color: var(--leise); }
+  .ks-figuren svg { width: 100%; height: auto; touch-action: manipulation; }
+  /* Schmale Bildschirme: Figuren groß (besser mit Handschuhen), zur Rückseite wischen */
+  @media (max-width: 600px) {
+    .ks-figuren { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+    .ks-figuren figure { flex: 0 0 76%; max-width: none; scroll-snap-align: center; }
+    .ks-figuren figcaption::after { content: " · wischen ↔"; }
+  }
+  .ks-teil { fill: #eef3f9; stroke: #9db3cc; stroke-width: 1.5; cursor: pointer; }
+  .ks-teil[data-stufe="1"] { fill: #fbd5c5; } .ks-teil[data-stufe="2"] { fill: #f4a183; }
+  .ks-teil[data-stufe="3"] { fill: #e5694a; } .ks-teil[data-stufe="4"] { fill: #b8321b; stroke: #7a1e0f; }
+  .ks-teil:focus { outline: none; } .ks-teil:focus-visible { stroke: #e0a100; stroke-width: 3; }
+  .ks-legende { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8rem; color: var(--leise); justify-content: center; }
+  .ks-legende i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1px solid #9db3cc; }
+  .ks-haende { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .ks-haende .btn { min-width: 52px; padding: 8px 14px; }
+  .ks-haende output { font-weight: 700; min-width: 2ch; text-align: center; font-size: 1.15rem; }
+  /* Ja/Nein-Fragen im Schnellmodus */
+  .sf-zeile { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--rand); }
+  .sf-zeile:first-child { border-top: none; }
+  .sf-zeile > span { flex: 1 1 auto; }
+  .sf-zeile .chips { flex: none; flex-wrap: nowrap; }
+  .sf-zeile .chips span { min-width: 58px; text-align: center; }
+  /* Kurze Übergabe */
+  .uebergabe { border: 2px solid var(--akzent); border-radius: 10px; padding: 12px; margin: 0 0 16px; }
+  .uebergabe h3 { margin-top: 0; }
+  .uebergabe pre { white-space: pre-wrap; font: inherit; font-size: 0.95rem; line-height: 1.45; margin: 0 0 10px; background: var(--akzent-hell); border-radius: 8px; padding: 10px 12px; }
+  .offline-hinweis { background: #fff4d6; color: #5c4400; border-radius: 8px; padding: 8px 12px; margin: 10px 0 0; font-size: 0.9rem; }
+  /* Bedienung mit Handschuhen: auf Touch-Geräten große Ziele (mind. 48–56 px) und etwas größere Schrift */
+  @media (pointer: coarse) {
+    .btn { min-height: 54px; font-size: 1.05rem; }
+    .navleiste .btn { min-height: 58px; font-size: 1.1rem; }
+    .chips { gap: 10px; }
+    .chips span { min-height: 50px; padding: 13px 18px; font-size: 1.02rem; }
+    .sf-zeile .chips span { min-width: 68px; }
+    input[type="number"], input[type="text"], input[type="datetime-local"], select { min-height: 50px; font-size: 1.05rem; }
+    .foto-liste button { width: 90px; }
+    .foto-liste button img { height: 64px; }
+    .bestaetigen { min-height: 50px; display: flex; align-items: center; gap: 10px; }
+    .bestaetigen input[type="checkbox"] { width: 26px; height: 26px; flex: none; }
+  }
   @media (prefers-reduced-motion: reduce) { .btn, .chips span, .segment span { transition: none; } }
 
   @media (max-width: 600px) {
@@ -356,6 +402,11 @@
       </div>
       <div id="risiko-felder"></div>
     </div>
+    <div class="karte nur-schnell">
+      <h3 style="margin-top:0">Kurz abfragen</h3>
+      <p class="erklaerung">Für die Empfehlung im Bericht. Unbeantwortet = unklar.</p>
+      <div id="schnellfragen"></div>
+    </div>
   </section>
 
   <!-- ============ Screen 2: Body Mapping ============ -->
@@ -407,6 +458,21 @@
       </div>
       <div class="meldung versteckt" id="foto-meldung" role="status"></div>
       <div id="foto-vkof-auto" aria-live="polite" style="margin-top:16px"></div>
+      <div class="offline-hinweis versteckt" id="offline-hinweis" role="status">Offline: Die App läuft ohne Internet. Die Bildanalyse rechnet auf dem Handy ohne SAM und ist dadurch ungenauer.</div>
+      <details class="kontrolle" id="kontrolle">
+        <summary>Kontrollschätzung von Hand <span class="klein" id="ks-kurz"></span></summary>
+        <p class="klein" style="margin:8px 0 0">Zweite Schätzung zur Kontrolle der Foto-Auswertung. Verbrannte Flächen (Grad 2–3) im Körperschema antippen: jedes Antippen färbt stärker (¼ → ½ → ¾ → ganz → leer). Kleine, verstreute Areale mit der Handflächenregel zählen.</p>
+        <div class="ks-figuren" id="ks-figuren"></div>
+        <div class="ks-legende" aria-hidden="true"><span><i style="background:#eef3f9"></i>nicht verbrannt</span><span><i style="background:#fbd5c5"></i>¼</span><span><i style="background:#f4a183"></i>½</span><span><i style="background:#e5694a"></i>¾</span><span><i style="background:#b8321b"></i>ganz</span></div>
+        <div class="ks-haende">
+          <span>Handflächen des Patienten <span class="klein">(Hand mit Fingern ≈ 1 % der Körperoberfläche)</span>:</span>
+          <button type="button" class="btn zweit" data-ks-hand="-1" aria-label="Eine Handfläche weniger">−</button>
+          <output id="ks-haende" aria-live="polite">0</output>
+          <button type="button" class="btn zweit" data-ks-hand="1" aria-label="Eine Handfläche mehr">+</button>
+          <button type="button" class="btn zweit" id="ks-leeren" style="margin-left:auto">Leeren</button>
+        </div>
+        <div id="ks-ergebnis" aria-live="polite" style="margin-top:10px"></div>
+      </details>
     </div>
   </section>
 
@@ -470,6 +536,11 @@
    Nur auf Anweisung des Medizin-Teams ändern (siehe spec.md).
    ================================================================ */
 const VORGABEN = {
+  // Kontrollschätzung von Hand (spec.md Abschnitt 3o, ENTWURF, vom Medizin-Team zu prüfen)
+  kontrolle: {
+    handflaecheProzent: 1,  // Handfläche des Patienten mit Fingern ≈ 1 % KOF (Handflächenregel)
+    abweichungPp: 5,        // PLATZHALTER: Hinweis, wenn Foto und Kontrolle um mindestens so viele Prozentpunkte abweichen
+  },
   // Burn Depth Scale: anatomische Einteilung nach der tiefsten geschädigten Hautschicht.
   schichten: [
     { id: 'grad1',  schicht: 'Epidermis',                    klasse: 'Grad 1',  karte: 'var(--tiefe1)' },
@@ -753,6 +824,8 @@ function neuerZustand() {
     regionen: new Set(), vkof: { anteil: {}, hand: '', grad3: '' },
     klinik: {},
     fotos: [leeresFoto()], aktiv: 0,
+    kontrolle: { teile: {}, haende: 0 }, // Kontrollschätzung von Hand (Körperschema), gilt für den ganzen Patienten
+    schnellAntwort: {},                   // Ja/Nein-Antworten im Schnellmodus (Anzeige)
   };
   for (const k of FOTO_FELDER) {
     Object.defineProperty(z, k, { enumerable: true, get() { return this.fotos[this.aktiv][k]; }, set(v) { this.fotos[this.aktiv][k] = v; } });
@@ -889,7 +962,44 @@ $('risiko-felder').innerHTML = RISIKO.map((r) => `
   <fieldset class="klinik-gruppe"><legend>${esc(r.name)}</legend>
     <div class="chips">${r.werte.map((w) => `<label><input type="radio" name="risiko-${r.id}" data-risiko="${r.id}" value="${esc(w)}"><span>${esc(w)}</span></label>`).join('')}</div>
   </fieldset>`).join('');
-$('risiko-felder').addEventListener('change', (e) => { const id = e.target.dataset.risiko; if (id) zustand.risiko[id] = e.target.value; });
+$('risiko-felder').addEventListener('change', (e) => { const id = e.target.dataset.risiko; if (id) { zustand.risiko[id] = e.target.value; zeigeSchnellfragen(); } });
+function setzeRisikoKnoepfe() {
+  document.querySelectorAll('#risiko-felder input').forEach((i) => { i.checked = zustand.risiko[i.dataset.risiko] === i.value; });
+}
+
+/* ---------- Ja/Nein-Fragen im Schnellmodus ----------
+   Kurzform der Felder oben (RISIKO), schreibt in dieselben Angaben. Keine neuen medizinischen Kriterien. */
+const SCHNELLFRAGEN = [
+  { id: 'instabil', frage: 'Atemweg, Atmung, Kreislauf oder Bewusstsein gestört?', ja: 'ja', nein: 'nein' },
+  { id: 'inhalation', frage: 'Verdacht auf Inhalationstrauma (Rauch im geschlossenen Raum, Ruß, Heiserkeit)?', ja: 'Verdacht', nein: 'nein', istJa: (v) => v === 'ja' || v === 'Verdacht' },
+  { id: 'strom', feld: 'mechanismus', frage: 'Strom oder Blitz?', ja: 'Strom', istJa: (v) => v === 'Strom' || v === 'Blitz' },
+  { id: 'chemie', feld: 'mechanismus', frage: 'Verätzung (Chemie)?', ja: 'Chemie (Verätzung)', istJa: (v) => v === 'Chemie (Verätzung)' },
+  { id: 'zirkulaer', frage: 'Zirkulär (rundherum an Arm, Bein, Hals oder Rumpf)?', ja: 'ja', nein: 'nein' },
+  { id: 'begleit', frage: 'Begleitverletzungen oder relevante Vorerkrankungen?', ja: 'ja', nein: 'nein' },
+];
+function zeigeSchnellfragen() {
+  $('schnellfragen').innerHTML = SCHNELLFRAGEN.map((q) => {
+    const wert = zustand.risiko[q.feld || q.id];
+    const istJa = q.istJa ? q.istJa(wert) : wert === q.ja;
+    const istNein = !istJa && (q.feld ? zustand.schnellAntwort[q.id] === 'nein' : wert === q.nein);
+    return `<div class="sf-zeile"><span>${esc(q.frage)}</span><div class="chips" role="radiogroup" aria-label="${esc(q.frage)}">
+      <label><input type="radio" name="sf-${q.id}" data-sf="${q.id}" value="ja" ${istJa ? 'checked' : ''}><span>Ja</span></label>
+      <label><input type="radio" name="sf-${q.id}" data-sf="${q.id}" value="nein" ${istNein ? 'checked' : ''}><span>Nein</span></label></div></div>`;
+  }).join('');
+}
+$('schnellfragen').addEventListener('change', (e) => {
+  const q = SCHNELLFRAGEN.find((x) => x.id === e.target.dataset.sf);
+  if (!q) return;
+  const feld = q.feld || q.id, ja = e.target.value === 'ja';
+  zustand.schnellAntwort[q.id] = e.target.value;
+  if (ja) zustand.risiko[feld] = q.ja;
+  else if (q.feld) { if (q.istJa(zustand.risiko[feld])) delete zustand.risiko[feld]; } // „nein“ zu Strom/Chemie: Mechanismus offen lassen
+  else zustand.risiko[feld] = q.nein;
+  // Strom und Chemie schließen sich aus (gleiches Feld)
+  if (ja && q.feld) SCHNELLFRAGEN.filter((x) => x.feld === q.feld && x !== q).forEach((x) => { zustand.schnellAntwort[x.id] = 'nein'; });
+  setzeRisikoKnoepfe(); zeigeSchnellfragen();
+});
+zeigeSchnellfragen();
 
 /* ================================================================
    Screen 2 · Body Mapping
@@ -928,6 +1038,69 @@ $('koerper').addEventListener('keydown', (e) => {
   const g = e.target.closest('.region');
   if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); schalteRegion(g.dataset.region); }
 });
+/* ---------- Kontrollschätzung von Hand: Körperschema zum Einzeichnen (spec.md 3o, ENTWURF) ----------
+   Unabhängig vom Foto. Jede Region im Schema ist eine Seite (Vorder- bzw. Rückseite); Rumpf vorne, Rücken,
+   Gesäß und Genitalbereich gibt es nur in einer Ansicht und zählen dort ganz.
+   Kontroll-VKOF = Σ Lund-und-Browder-Anteil (Alter) × Seitenfaktor × eingezeichneter Anteil + Handflächen × 1 %. */
+const KS_STUFEN = [0, 0.25, 0.5, 0.75, 1];
+const KS_TEXT = ['nicht verbrannt', '¼ verbrannt', '½ verbrannt', '¾ verbrannt', 'ganz verbrannt'];
+function kontrollFigur(ansicht) {
+  return figur(ansicht).replace(/class="region" data-region="/g, `class="ks-teil" data-ks="${ansicht}:`).replace(/role="checkbox"/g, 'role="button"');
+}
+$('ks-figuren').innerHTML = `<figure><figcaption>Vorderseite</figcaption>${kontrollFigur('vorne')}</figure>
+                             <figure><figcaption>Rückseite</figcaption>${kontrollFigur('hinten')}</figure>`;
+function kontrollWert() {
+  const k = zustand.kontrolle, tab = vkofRegionen(vkofAltersgruppe(zustand.patient.alter));
+  let summe = 0; const teile = [];
+  for (const [schl, anteil] of Object.entries(k.teile)) {
+    if (!anteil) continue;
+    const [ansicht, id] = schl.split(':');
+    const faktor = VORGABEN.vkof.einseitigeRegionen.includes(id) ? 1 : VORGABEN.vkof.eineSeite;
+    const wert = tab[id] * faktor * anteil; summe += wert;
+    teile.push({ ansicht, id, anteil, wert });
+  }
+  const hand = k.haende * VORGABEN.kontrolle.handflaecheProzent;
+  if (!teile.length && !k.haende) return null;
+  return { wert: Math.min(100, summe + hand), teile, hand };
+}
+// Vergleich Foto ↔ Kontrolle. Rückgabe null, wenn eines fehlt.
+function kontrollVergleich() {
+  const kw = kontrollWert(), g = gesamtVkof();
+  if (!kw || !g || !g.gefunden) return kw ? { kw, foto: null } : null;
+  const diff = kw.wert - g.vkof23;
+  return { kw, foto: g.vkof23, diff, weicht: Math.abs(diff) >= VORGABEN.kontrolle.abweichungPp };
+}
+function zeigeKontrolle() {
+  document.querySelectorAll('#ks-figuren .ks-teil').forEach((t) => {
+    const a = zustand.kontrolle.teile[t.dataset.ks] || 0, st = KS_STUFEN.indexOf(a);
+    t.dataset.stufe = st;
+    const [ansicht, id] = t.dataset.ks.split(':');
+    t.setAttribute('aria-label', `${REGIONEN[id]} ${ansicht === 'vorne' ? 'Vorderseite' : 'Rückseite'}: ${KS_TEXT[st]}`);
+  });
+  $('ks-haende').textContent = zustand.kontrolle.haende;
+  const v = kontrollVergleich();
+  $('ks-kurz').textContent = v ? `(${prozentText(v.kw.wert / 100, 1)})` : '(optional)';
+  if (!v) { $('ks-ergebnis').innerHTML = ''; return; }
+  const teile = v.kw.teile.map((t) => `${REGIONEN[t.id]}${VORGABEN.vkof.einseitigeRegionen.includes(t.id) ? '' : (t.ansicht === 'vorne' ? ' vorne' : ' hinten')} ${KS_TEXT[KS_STUFEN.indexOf(t.anteil)].replace(' verbrannt', '')}`);
+  if (v.kw.hand) teile.push(`${zustand.kontrolle.haende} Handfläche(n)`);
+  $('ks-ergebnis').innerHTML = `<div class="vkof-gross" style="margin:0"><span class="vkof-zahl">${prozentText(v.kw.wert / 100, 1)}</span><span class="vkof-text">Kontrollschätzung von Hand (Grad 2–3)<br><span style="font-weight:400;font-size:0.9rem">${esc(teile.join(', '))}</span></span></div>
+    ${v.foto == null ? '<p class="klein" style="margin:6px 0 0">Noch kein Foto-Ergebnis zum Vergleichen.</p>'
+      : v.weicht ? `<p class="meldung" style="margin:8px 0 0"><strong>Foto und Kontrolle weichen deutlich ab:</strong> Foto ${prozentText(v.foto / 100, 1)}, von Hand ${prozentText(v.kw.wert / 100, 1)} (${v.diff > 0 ? '+' : ''}${v.diff.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Prozentpunkte). Markierung, Regionen und Einzeichnung prüfen.</p>`
+      : `<p class="klein" style="margin:6px 0 0">Passt zur Foto-Auswertung (${prozentText(v.foto / 100, 1)}, Abweichung unter ${VORGABEN.kontrolle.abweichungPp} Prozentpunkten).</p>`}`;
+}
+function kontrollTippen(t) {
+  const k = zustand.kontrolle.teile, a = k[t.dataset.ks] || 0;
+  const neu = KS_STUFEN[(KS_STUFEN.indexOf(a) + 1) % KS_STUFEN.length];
+  if (neu) k[t.dataset.ks] = neu; else delete k[t.dataset.ks];
+  zeigeKontrolle();
+}
+$('ks-figuren').addEventListener('click', (e) => { const t = e.target.closest('.ks-teil'); if (t) kontrollTippen(t); });
+$('ks-figuren').addEventListener('keydown', (e) => { const t = e.target.closest('.ks-teil'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); kontrollTippen(t); } });
+document.querySelectorAll('[data-ks-hand]').forEach((b) => b.addEventListener('click', () => {
+  zustand.kontrolle.haende = Math.max(0, Math.min(100, zustand.kontrolle.haende + Number(b.dataset.ksHand))); zeigeKontrolle();
+}));
+$('ks-leeren').addEventListener('click', () => { zustand.kontrolle = { teile: {}, haende: 0 }; zeigeKontrolle(); });
+
 function regionenText() {
   return Object.keys(REGIONEN).filter((id) => zustand.regionen.has(id)).map((id) => REGIONEN[id]);
 }
@@ -966,7 +1139,7 @@ function vkofRegionen(gruppe) {
   };
 }
 // Altersangabe ändert die Lund-und-Browder-Werte: Foto-VKOF neu anzeigen
-$('alter').addEventListener('input', () => { if (zustand.screen === 3) zeigeFotoVkofAuto(); });
+$('alter').addEventListener('input', () => { if (zustand.screen === 3) { zeigeFotoVkofAuto(); zeigeKontrolle(); } });
 zeigeRegionen();
 
 /* ================================================================
@@ -1227,6 +1400,8 @@ async function sorgeFuerMapping() {
 // Screen 3: automatisch errechnete VKOF direkt unter dem Foto
 function zeigeFotoVkofAuto() {
   const ziel = $('foto-vkof-auto');
+  if (typeof zeigeKontrolle === 'function' && $('ks-ergebnis')) zeigeKontrolle();
+  $('offline-hinweis').classList.toggle('versteckt', navigator.onLine !== false || typeof samOrt !== 'function' || samOrt() !== 'server');
   if (!zustand.foto) { ziel.innerHTML = ''; return; }
   const gesamt = fotosMitBild().length > 1 ? gesamtVkofHTML() : '';
   if (zustand.mappingFehler) { ziel.innerHTML = gesamt + `<div class="meldung">Automatische Auswertung fehlgeschlagen (${esc(zustand.mappingFehler)}).</div>`; return; }
@@ -1954,6 +2129,10 @@ function cdssAuswerten() {
     else if (vk >= t2 * Z.grenzbereich || (d.g3 != null && d.g3 >= t3 * Z.grenzbereich)) pruefen.push(`VKOF etwa ${pz(vk)}: knapp unter der Schwelle${wer} (Grad 2 ≥ ${t2} %, Grad 3 ≥ ${t3} %); Markierung in Schritt 5 prüfen`);
     if (d.haupt.spanne && d.haupt.spanne[1] >= t2 && vk < t2) pruefen.push(`Die obere Spanne der Foto-Schätzung (${pz(d.haupt.spanne[1])}) erreicht die Schwelle`);
   }
+  // Kontrollschätzung von Hand (nur Prüfhinweis, die VKOF kommt aus dem Foto)
+  const kv = kontrollVergleich();
+  if (kv && kv.kw.wert >= t2 && (vk == null || vk < t2)) pruefen.push(`Kontrollschätzung von Hand (${pz(kv.kw.wert)}) erreicht die Schwelle${wer} Grad 2 ≥ ${t2} %${vk == null ? ', VKOF aus dem Foto fehlt' : ''}`);
+  if (kv && kv.weicht) pruefen.push(`Foto (${pz(kv.foto)}) und Kontrollschätzung von Hand (${pz(kv.kw.wert)}) weichen deutlich ab`);
   const regionNamen = [...new Set([...zustand.regionen].filter((id) => Z.regionen[id]).map((id) => Z.regionen[id]))];
   if (regionNamen.length) ja.push(`Besondere Lokalisation: ${regionNamen.join(', ')} (sofern dort Grad 2–3)`);
   if (zustand.regionen.has('gesaess')) pruefen.push('Gesäß betroffen: Beteiligung der Anogenitalregion prüfen');
@@ -2068,6 +2247,7 @@ function cdssHTML(c) {
     vkofBlock = `
       <div class="vkof-gross"><span class="vkof-zahl">${pz(d.haupt.wert)}</span><span class="vkof-text">verbrannte Körperoberfläche (Grad 2–3), automatisch aus ${d.foto && d.foto.anzahl > 1 ? d.foto.anzahl + ' Fotos zusammen' : 'dem Foto'}</span></div>
       <p class="klein" style="margin:4px 0 0">Grundlage: ${esc(d.haupt.quelle)}${d.haupt.spanne ? ` · Spanne ${pz(d.haupt.spanne[0])} bis ${pz(d.haupt.spanne[1])}` : ''}</p>
+      ${(() => { const kv = kontrollVergleich(); return kv ? `<p style="margin:6px 0 0">Kontrollschätzung von Hand: <strong>${pz(kv.kw.wert)}</strong>${kv.weicht ? ' <strong>– weicht deutlich vom Foto ab, prüfen</strong>' : ''}</p>` : ''; })()}
       <p style="margin:6px 0 0">Davon im Foto drittgradig markiert: <strong>etwa ${pz(d.g3)}</strong> <span class="klein">(Grad 3 wird im Foto oft unterschätzt)</span>${d.klinikTief ? ' <span class="klein">– klinische Zeichen sprechen für vollschichtige Anteile</span>' : ''}</p>
       ${d.foto && d.foto.alleBestaetigt ? '' : `<p class="meldung" style="margin-top:6px"><strong>Die Markierung ist ${d.foto && d.foto.anzahl > 1 ? 'nicht auf allen Fotos' : 'noch nicht'} ärztlich bestätigt (Schritt 5).</strong></p>`}`;
   } else {
@@ -2151,6 +2331,56 @@ function alleFotosBerichtHTML() {
   try { for (const i of indizes) { zustand.aktiv = i; h += fotoBerichtHTML(mehr); } } finally { zustand.aktiv = vorher; }
   return h;
 }
+/* ---------- Kurze Übergabe (ATMIST) ----------
+   Age, Time, Mechanism, Injuries, Signs, Treatment. Nur Text, ohne Foto. Wird nicht gespeichert. */
+function uebergabeText() {
+  const p = zustand.patient, r = zustand.risiko, c = cdssAuswerten(), d = c.d, g = gesamtVkof(), kv = kontrollVergleich();
+  const ja = (v) => (v ? v : 'unklar');
+  const regionen = g ? [...new Set(g.fotos.flatMap((b) => b.v.regionen))].map((id) => REGIONEN[id]) : regionenText();
+  const zeilen = [
+    'BurnLens – Übergabe (Prototyp, nur Testdaten)',
+    `A: ${p.alter ? p.alter + ' J.' : 'Alter ?'}${p.geschlecht ? ', ' + p.geschlecht : ''}${p.gewicht ? ', ' + p.gewicht + ' kg' : ''}`,
+    `T: ${p.unfallzeit ? new Date(p.unfallzeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' (' + seitUnfallText() + ')' : 'Unfallzeit ?'}`,
+    `M: ${r.mechanismus || 'Mechanismus ?'}; Inhalationstrauma: ${ja(r.inhalation)}`,
+    `I: VKOF Grad 2–3 ${d.haupt ? 'ca. ' + pz(d.haupt.wert) + (d.haupt.spanne ? ' (' + pz(d.haupt.spanne[0]) + '–' + pz(d.haupt.spanne[1]) + ')' : '') + ' aus ' + (g && g.anzahl > 1 ? g.anzahl + ' Fotos' : 'Foto') : '? (nicht errechnet)'}`
+      + (d.g3 != null ? `, davon Grad 3 ca. ${pz(d.g3)}` : '')
+      + (kv ? `; Kontrolle von Hand ${pz(kv.kw.wert)}${kv.weicht ? ' (weicht ab!)' : ''}` : '')
+      + (regionen.length ? `; ${regionen.join(', ')}` : '')
+      + `; zirkulär: ${ja(r.zirkulaer)}; Begleitverl./Vorerkr.: ${ja(r.begleit)}`,
+    `S: Atemweg/Atmung/Kreislauf/Bewusstsein gestört: ${ja(r.instabil)}`,
+    `T: ${c.zentrum.titel}. ${c.vol.titel}.`,
+  ];
+  const offen = [];
+  if (d.foto && !d.foto.alleBestaetigt) offen.push('Markierung nicht ärztlich bestätigt');
+  if (d.foto && d.foto.regionenOffen) offen.push('erkannte Regionen nicht bestätigt');
+  if (offen.length) zeilen.push('Hinweis: ' + offen.join(', '));
+  return zeilen.join('\n');
+}
+function uebergabeHTML() {
+  return `<section class="uebergabe" aria-labelledby="t-uebergabe">
+    <h3 id="t-uebergabe">Kurze Übergabe (ATMIST)</h3>
+    <pre id="uebergabe-text">${esc(uebergabeText())}</pre>
+    <div class="knopfreihe nur-bildschirm">
+      <button type="button" class="btn zweit" data-uebergabe="kopieren">Kopieren</button>
+      ${navigator.share ? '<button type="button" class="btn zweit" data-uebergabe="teilen">Teilen …</button>' : ''}
+      <button type="button" class="btn zweit" data-uebergabe="drucken">Drucken / PDF</button>
+    </div>
+    <p class="klein nur-bildschirm" style="margin:6px 0 0">Nur Text, ohne Foto. „Teilen“ übergibt ihn an eine App deiner Wahl; BurnLens speichert nichts.</p>
+  </section>`;
+}
+document.addEventListener('click', async (e) => {
+  const k = e.target.closest('[data-uebergabe]');
+  if (!k) return;
+  const text = uebergabeText(), alt = k.textContent;
+  const melde = (t) => { k.textContent = t; setTimeout(() => { k.textContent = alt; }, 1800); };
+  if (k.dataset.uebergabe === 'kopieren') {
+    try { await navigator.clipboard.writeText(text); melde('Kopiert ✓'); }
+    catch { const t = $('uebergabe-text'), sel = getSelection(), b = document.createRange(); b.selectNodeContents(t); sel.removeAllRanges(); sel.addRange(b); melde('Markiert – jetzt kopieren'); }
+  } else if (k.dataset.uebergabe === 'teilen') {
+    try { await navigator.share({ title: 'BurnLens Übergabe', text }); } catch { /* abgebrochen */ }
+  } else window.print();
+});
+
 function zeigeBericht() {
   const p = zustand.patient;
   const zeit = p.unfallzeit ? new Date(p.unfallzeit).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ` (${seitUnfallText()})` : 'nicht angegeben';
@@ -2162,6 +2392,7 @@ function zeigeBericht() {
       <span class="klein">Erstellt: ${new Date().toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</span>
     </div>
     ${beispiel ? '<span class="beispiel-marke">ENTHÄLT BEISPIELDATEN · Tiefenprofil nicht aus dem Foto berechnet</span>' : ''}
+    ${uebergabeHTML()}
     ${cdssHTML(cdssAuswerten())}
     <div class="nur-voll">
     <h3>Patient</h3>
@@ -2203,12 +2434,21 @@ $('btn-neustart').addEventListener('click', () => {
   zustand = neuerZustand();
   $('alter').value = ''; $('unfallzeit').value = ''; $('gewicht').value = ''; zeigeSeitUnfall();
   document.querySelectorAll('#risiko-felder input').forEach((i) => { i.checked = false; });
+  zeigeSchnellfragen(); zeigeKontrolle(); $('kontrolle').open = false;
   document.querySelectorAll('#geschlecht input').forEach((i) => { i.checked = false; });
   $('klinik-form').reset(); zeigeKlinik();
   $('datei').value = ''; $('foto-meldung').classList.add('versteckt'); fotoGewechselt();
   zeigeRegionen();
   geheZu(1);
 });
+
+// Offline-Betrieb: App-Dateien im Browser speichern (sw.js). Nur über http(s), nicht als Datei.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline-Speicher nicht verfügbar:', e && e.message));
+}
+addEventListener('online', () => { if (zustand.screen === 3) zeigeFotoVkofAuto(); });
+addEventListener('offline', () => { if (zustand.screen === 3) zeigeFotoVkofAuto(); });
+zeigeKontrolle();
 
 // ?schnell=1 oder #schnell startet direkt im Schnellmodus (z. B. für das iPhone-Mockup)
 setzeModus(new URLSearchParams(location.search).get('schnell') === '1' || location.hash === '#schnell');

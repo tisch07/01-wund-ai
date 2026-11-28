@@ -310,6 +310,48 @@ Auf Wunsch der Teamleitung (28.11.2026): Fotos sollen der Körperregion zugeordn
 - **Messung an den Testbildern (28.11.2026):** 39 Fotos (26 öffentliche, 13 eigene). Nur 2 zeigen genug vom Körper (Oberkörper von vorne, Arm mit Rumpf); beide richtig erkannt (nach Einführung der Regel „eigene Punkte im Bild“; vorher waren bei einem Foto zusätzlich beide Beine falsch vorgeschlagen). Die 37 Nahaufnahmen ergaben richtig keinen Vorschlag. Die Datenbasis ist zu klein für eine Trefferquote.
 - Schwellen (`KOERPER_VORGABEN` in `koerper.js`) sind vorläufig.
 
+## 3o. Kontrollschätzung von Hand: Körperschema zum Einzeichnen (Entwurf)
+
+Auf Wunsch der Teamleitung (28.11.2026). Vom Medizin-Team zu prüfen.
+
+- In Schritt 3 (beide Modi), aufklappbar und freiwillig. Unabhängig vom Foto.
+- Körperschema Vorder- und Rückseite (gleiche Regionen wie Schritt 2). Jedes Antippen einer Region: ¼ → ½ → ¾ → ganz → leer verbrannt (Grad 2–3).
+- Jede Region im Schema ist eine Seite (Faktor ½ wie in 3g). Rumpf vorne, Rücken, Gesäß und Genitalbereich gibt es nur in einer Ansicht und zählen dort ganz.
+- **Handflächenregel:** Zähler für Handflächen des Patienten mit Fingern, je **1 %** Körperoberfläche, für kleine oder verstreute Areale.
+- **Kontroll-VKOF** = Σ Lund-und-Browder-Anteil (Alter, wie 3f) × Seitenfaktor × eingezeichneter Anteil + Handflächen × 1 %.
+- **Die VKOF für die Empfehlungen bleibt die aus dem Foto** (Anweisung der Teamleitung, 3f). Die Kontrollschätzung erzeugt nur Prüfhinweise:
+  - Foto und Kontrolle weichen um **≥ 5 Prozentpunkte** ab (PLATZHALTER) → Hinweis in Schritt 3, im Bericht und unter „Verbrennungszentrum · Prüfen“.
+  - Kontrolle erreicht die Grad-2-Schwelle für das Zentrum, das Foto nicht (oder das Foto fehlt) → „Prüfen“.
+
+## 3p. Ja/Nein-Fragen im Schnellmodus
+
+- Schritt 1 im Schnellmodus: „Kurz abfragen“ mit sechs Ja/Nein-Fragen. Sie sind Kurzformen der vorhandenen Felder „Unfallhergang und Risikofaktoren“ und schreiben in dieselben Angaben, es gibt **keine neuen Kriterien**:
+  - Atemweg, Atmung, Kreislauf oder Bewusstsein gestört? → „instabil“ ja/nein
+  - Verdacht auf Inhalationstrauma? → „Verdacht“/„nein“
+  - Strom oder Blitz? → Mechanismus „Strom“
+  - Verätzung (Chemie)? → Mechanismus „Chemie (Verätzung)“ (schließt Strom aus, gleiches Feld)
+  - Zirkulär? → ja/nein
+  - Begleitverletzungen oder relevante Vorerkrankungen? → ja/nein
+- Unbeantwortet = „unklar“ (wie bisher vorsichtig gewertet).
+- Offen (braucht Vorgaben des Medizin-Teams): Verdacht auf Misshandlung bei Kindern, Rauchgas (CO/Cyanid).
+
+## 3q. Kurze Übergabe (ATMIST)
+
+- Oben im Bericht (beide Modi): **A**lter/Geschlecht/Gewicht · **T**Unfallzeit · **M**echanismus und Inhalationstrauma · **I**: VKOF aus dem Foto mit Spanne, Grad 3, Kontrollschätzung, Regionen, zirkulär, Begleitverletzungen · **S**: ABCD gestört · **T**: Empfehlung Zentrum und Volumen. Dazu Hinweise, wenn Markierung oder erkannte Regionen nicht bestätigt sind.
+- Knöpfe: Kopieren, Teilen (übergibt nur den Text an eine App der Wahl, z. B. Messenger), Drucken/PDF. Kein Foto, BurnLens speichert nichts.
+
+## 3r. Ohne Internet nutzbar
+
+- Ein Service Worker (`public/sw.js`) speichert beim ersten Öffnen die App-Dateien und Modelle im Browser (ca. 23 MB). Danach startet und rechnet BurnLens auch ohne Netz.
+- Gespeichert werden **nur Programmdateien**, nie Fotos, Eingaben oder Ergebnisse. `/api/` und `/daten/` gehen nie in den Speicher.
+- Ohne Netz kann die Server-Bildanalyse (SAM auf dem Handy, 3k) nicht laufen: Die App rechnet sofort ohne SAM (ungenauer) und sagt das in Schritt 3 und unter der Tiefenkarte.
+- Neue Versionen werden im Hintergrund geladen und sind ab dem nächsten Öffnen aktiv.
+
+## 3s. Bedienung mit Handschuhen
+
+- Auf Touch-Geräten: Knöpfe mindestens 54 px hoch (Navigation 58 px), Auswahlfelder 50 px, größere Schrift, größere Häkchen.
+- Körperschema auf schmalen Bildschirmen groß, Vorder-/Rückseite zum Wischen.
+
 ## 4. Was die App nie tut
 - ~~Keine Therapieempfehlung~~ → ersetzt durch Abschnitt 3i (Entwurf, auf Anweisung). Keine Medikamentendosierungen außer den Volumenangaben der Leitlinie.
 - Keine eindeutige Diagnose, keine Ampel für die Verbrennungstiefe
