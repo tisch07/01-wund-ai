@@ -47,6 +47,10 @@
   .grenzen li + li { margin-top: 4px; }
   .hinweis { margin: 22px 0 0; padding: 10px 0 0; border-top: 2px solid var(--hinweis); color: var(--hinweis); font-weight: 500; font-size: 0.9rem; }
 
+  .qr { margin-top: 20px; display: flex; gap: 14px; align-items: center; }
+  .qr img { flex: none; border: 1px solid var(--linie); border-radius: 6px; background: #fff; }
+  .qr p { margin: 0; font-size: 0.9rem; color: var(--leise); }
+  .qr strong { color: var(--fg); font-weight: 600; }
   .buehne { display: flex; justify-content: center; align-items: flex-start; gap: clamp(20px, 3vw, 48px); min-width: 0; }
   figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
   figcaption { margin-top: 12px; font-size: 0.88rem; color: var(--leise); }
@@ -102,6 +106,11 @@
     </ul>
 
     <p class="hinweis">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</p>
+
+    <div class="qr">
+      <img src="qr-wund-ai.svg" width="112" height="112" alt="QR-Code zu https://wund-ai.vercel.app">
+      <p><strong>Auf dem Handy öffnen</strong><br><span class="zahl">wund-ai.vercel.app</span></p>
+    </div>
   </section>
 
   <section class="buehne" aria-label="Bedienbare Ansichten der App">

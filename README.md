@@ -8,12 +8,17 @@ Prototyp für den AKKI Hackathon 2026.
 
 | | |
 |---|---|
-| **Online ausprobieren** | **https://wund-ai.vercel.app** (am Laptop zwei bedienbare iPhones, am Handy die App bildschirmfüllend) |
+| **Online ausprobieren** | **https://wund-ai.vercel.app** (am Laptop zwei bedienbare iPhones, am Handy die App bildschirmfüllend) · QR-Code unten |
 | **Lokal starten** | `node --env-file=.env server.js`, dann http://localhost:3000 |
 | **Für wen** | Notärztinnen und Notärzte, Notfallsanitäterinnen und Notfallsanitäter, Klinik (Notaufnahme, Verbrennungsmedizin) |
 | **Ausführlich** | [Bedienung Schritt für Schritt](docs/BEDIENUNG.md) · [Technik, Modell und Messwerte](docs/TECHNIK.md) · [Medizinische Vorgaben](spec.md) · [Literatur](LITERATUR.md) |
 
 ![Präsentationsseite mit zwei bedienbaren iPhones](docs/bilder/12-praesentation.jpg)
+
+<table><tr>
+<td><img src="docs/bilder/qr-wund-ai.svg" width="150" alt="QR-Code zu https://wund-ai.vercel.app"></td>
+<td><b>Mit dem Handy scannen</b><br>öffnet https://wund-ai.vercel.app<br><sub>Zum Drucken: <a href="docs/bilder/qr-wund-ai.svg">SVG</a> (beliebig groß) · <a href="docs/bilder/qr-wund-ai.png">PNG</a> (592 × 592 Pixel).<br>Neu erzeugen: <code>node public/werkzeug/qr-erzeugen.js https://wund-ai.vercel.app docs/bilder qr-wund-ai</code></sub></td>
+</tr></table>
 
 ---
 

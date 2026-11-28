@@ -220,6 +220,8 @@ Schwankungen von 1–2 Prozentpunkten zwischen Läufen sind normal (zufällige B
 | Vercel | https://wund-ai.vercel.app | Projekt „wund-ai“, Root Directory `public`, Framework „Other“, kein Build. Jeder Push auf `main` veröffentlicht neu. `/` leitet auf `/iphone.html` weiter. `noindex`, `robots.txt`, Markier-Werkzeug umgeleitet, `werkzeug/` ausgeschlossen. |
 | claude.ai-Artifact | https://claude.ai/artifact/A5NvpbZLuRdXiwMCxzPUcU | privat, Freigabe über Teilen-Menü. Startseite mit `node public/werkzeug/artifact-bauen.js <Ziel>` erzeugen. Artifacts liefern kein `.onnx` aus; die Modelldateien liegen dort als `.onnx.wasm`, `sam.js` fällt automatisch darauf zurück. |
 
+**QR-Code** zur Online-Adresse: `docs/bilder/qr-wund-ai.svg` und `.png`, Kopie für die Präsentationsseite in `public/qr-wund-ai.svg`. Erzeugt mit `public/werkzeug/qr-erzeugen.js` (eigener Generator ohne Zusatzpakete: Byte-Modus, Fehlerkorrektur Stufe Q, Version 3 mit 29 × 29 Modulen).
+
 **Präsentationsseite** `public/iphone.html`: breit Text links und zwei Geräte in Bildschirmhöhe, Tablet Geräte oben, Handy (≤ 640 px) nur die App im Schnellmodus. Helles und dunkles Design.
 
 **Hinweis zu GitHub:** Der Geheimnis-Scanner meldet in `public/vendor/transformers.min.js` fälschlich einen „Mistral AI API Key“ (dort stehen nur Klassennamen wie `MistralModel`). Die Meldung wurde als Fehlalarm freigegeben. Fehlt die Datei, lädt `node vendor-laden.js` sie nach.
