@@ -69,6 +69,8 @@ Recherche vom 27.11.2026. Die Leitlinien-PDFs konnten nicht im Volltext gelesen 
 - **Ab welcher VKOF Volumen:** keine Leitlinienzahl gefunden; Sekundärquelle: Volumenmangelschock ab etwa 10 % möglich → PLATZHALTER 10 %.
 - **Präklinik** (AWMF 044-001 Kapitel 8 ABCDE, Kapitel 11.5 Analgesie; ältere S1-Leitlinie; Pharmazeutische Zeitung): kleine Flächen mit (lauwarmem) Wasser kühlen bis zur Schmerzlinderung, bei größeren Flächen Unterkühlung vermeiden; sterile Abdeckung.
 - **Intensivstation:** keine Kriterien mit Zahlen gefunden → alle Schwellen PLATZHALTER.
+- **Kinder, Flüssigkeit** (Recherche 28.11.2026): Inselspital Bern (Richtlinie Verbrennung/Verbrühung): präklinisch 10 ml/kg/h Ringerlösung bis zur Klinikaufnahme; ab 10 % (bzw. 15 %) VKOF Erhaltungsbedarf nach Holliday-Segar plus am ersten Tag 2–4 ml/kg/% VKOF (modifizierte Parkland-Formel), Lösung mit 1 % Glukose. AWMF 040-016 (Infusionstherapie bei Kindern): 4-2-1-Regel, bei kleinen Säuglingen 4–6 ml/kg/h. Hamburger Dissertation: Parkland plus modifizierte Holliday-Segar-Regel.
+- **Schätzgewicht Kinder:** APLS (aktualisiert 2011): 0,5 × Monate + 4 (1–12 Monate), 2 × Alter + 8 (1–5 Jahre), 3 × Alter + 7 (6–12, laut Autoren bis 13 Jahre). Genauigkeit je nach Population unterschiedlich (Best-Guess-Formel teils besser, auf Intensivstation ungenau) → nur Orientierung.
 - **ABSI** (Tobiasen 1982; Tabellen in PMC9302604 und Kaisheva et al.): Punkte für Geschlecht, Alter, Inhalationstrauma, vollschichtige Verbrennung, VKOF; Überlebensbänder 2–3 ≥ 99 %, 4–5 98 %, 6–7 80–90 %, 8–9 50–70 %, 10–11 20–40 %, ≥ 12 ≤ 10 %. Validierung: höchste AUC unter verglichenen Scores (PMC5446902).
 - **Modifizierter ABSI:** Hamburger Dissertation zum modifizierten ABSI (Inhalt der Änderung nicht einsehbar); Heidelberger Studie: unter 20 % VKOF ändert der Vollschicht-Punkt die Prognose nicht. Die App nutzt diese Variante als ENTWURF – Team muss die gemeinte Definition festlegen.
 
@@ -125,3 +127,10 @@ Recherche vom 27.11.2026. Die Leitlinien-PDFs konnten nicht im Volltext gelesen 
 - ABSI-Validierung (PMC5446902): https://pmc.ncbi.nlm.nih.gov/articles/PMC5446902
 - Modifizierter ABSI, Dissertation Universität Hamburg: https://ediss.sub.uni-hamburg.de/bitstream/ediss/10791/1/dissertation.pdf
 - Prognostische Relevanz vollschichtiger Verbrennungen im ABSI (Heidelberg): https://heibib.ub.uni-heidelberg.de/search/Record/1919808469
+- Inselspital Bern, Richtlinie Verbrennung/Verbrühung (Kinder): https://kindernotfallzentrum.insel.ch/fileadmin/Kindernotfallzentrum/Dokumente/Richtlinien/Verbrennung_Verbruehung_NZKJ.pdf
+- AWMF 040-016 Intravenöse Flüssigkeitstherapie bei Kindern (2022): https://register.awmf.org/assets/guidelines/040-016l_S2k_Intravenoese_Fluessigkeitstherapie-bei-Kindern-jenseits-der-Neugeborenenperiode_2022-11.pdf
+- Dissertation Hamburg (Flüssigkeitsbedarf Kinder): https://ediss.sub.uni-hamburg.de/bitstream/ediss/12303/2/Dissertation.pdf
+- APLS-Gewichtsschätzung, Vergleichsstudie (PubMed 20659877): https://pubmed.ncbi.nlm.nih.gov/20659877/
+- Best-Guess-Methode (PubMed 18021105): https://pubmed.ncbi.nlm.nih.gov/18021105/
+- SlimSAM (Hugging Face, Apache-2.0): https://huggingface.co/Xenova/slimsam-77-uniform
+- nnU-Net (Nature Methods 2021): https://www.nature.com/articles/s41592-020-01008-z

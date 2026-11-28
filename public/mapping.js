@@ -191,8 +191,104 @@ function mappingGroesse(img) {
   return { w: Math.max(8, Math.round(img.width * f)), h: Math.max(8, Math.round(img.height * f)) };
 }
 
+// Mit vortrainiertem Segmentierungsmodell (SlimSAM, sam.js), wenn vorhanden; sonst wie bisher.
 async function berechneMapping(dataUrl) {
-  return analysiereBild(await ladeBild(dataUrl));
+  const img = await ladeBild(dataUrl);
+  if (MAPPING.modellSam && window.SAM) {
+    try {
+      const einbettung = await window.SAM.einbettung(img);
+      const m = analysiereBild(img, MAPPING.schwellen, true, { einbettung });
+      m.mitSam = true;
+      return m;
+    } catch (e) { console.warn('SAM nicht verfügbar, Auswertung ohne SAM:', e && e.message); }
+  }
+  return analysiereBild(img);
+}
+
+// Körperumriss mit dem Masken-Teil von SAM nachzeichnen: sichere Körper- und Hintergrund-Teilflächen
+// (laut Körpermodell) werden als Punkte übergeben; von den drei SAM-Vorschlägen gilt der, der am besten
+// zum Körpermodell passt. Passt keiner ausreichend, bleibt die Maske des Körpermodells.
+async function koerperMitSam(r, einbettung, modell, { anzahl = 6, sicher = 0.85, minPassung = 0.6 } = {}) {
+  const { lab, anzahl: nSp, X } = r.regionen, w = r.w, h = r.h, n = w * h;
+  const p = X.map((v) => waldAnteil(modell.koerper, v, 1));
+  const cx = new Float64Array(nSp), cy = new Float64Array(nSp), z = new Float64Array(nSp);
+  for (let i = 0; i < n; i++) { const k = lab[i], x = i % w; cx[k] += x; cy[k] += (i - x) / w; z[k]++; }
+  const zentren = (bed) => [...Array(nSp).keys()].filter((k) => z[k] > 0 && bed(k)).map((k) => [cx[k] / z[k], cy[k] / z[k], k]);
+  // möglichst weit verteilte Punkte wählen (immer den, der am weitesten von den bisher gewählten liegt)
+  const verteilt = (kand, m) => {
+    if (!kand.length) return [];
+    kand.sort((a, b) => z[b[2]] - z[a[2]]);
+    const wahl = [kand[0]];
+    while (wahl.length < Math.min(m, kand.length)) {
+      let best = null, bestD = -1;
+      for (const c of kand) { const d = Math.min(...wahl.map((q) => Math.hypot(c[0] - q[0], c[1] - q[1]))); if (d > bestD) { bestD = d; best = c; } }
+      wahl.push(best);
+    }
+    return wahl;
+  };
+  const pos = verteilt(zentren((k) => p[k] >= sicher), anzahl), neg = verteilt(zentren((k) => p[k] <= 1 - sicher), anzahl);
+  if (!pos.length) return null;
+  const vorschlaege = await window.SAM.masken(einbettung, pos.map(([x, y]) => [x, y, 1]).concat(neg.map(([x, y]) => [x, y, 0])), w, h);
+  let best = null;
+  for (const v of vorschlaege) {
+    let s = 0, u = 0; for (let i = 0; i < n; i++) { const a = v.maske[i], b = r.koerper[i]; if (a && b) s++; if (a || b) u++; }
+    const passung = u ? s / u : 0;
+    if (!best || passung > best.passung) best = { maske: v.maske, passung };
+  }
+  return best && best.passung >= minPassung ? best.maske : null;
+}
+
+// Verdichtung der SAM-Merkmale: (v − Mittelwert) · Hauptkomponenten
+function samProjektion(pca, v) {
+  return pca.komponenten.map((c) => {
+    let s = 0; for (let i = 0; i < c.length; i++) s += (v[i] - pca.mittel[i]) * c[i];
+    return Math.round(s * 1000) / 1000;
+  });
+}
+// Hauptkomponenten lernen (Potenzmethode mit Deflation) aus einer Liste von Vektoren
+function lernePca(vektoren, anzahl) {
+  const d = vektoren[0].length, n = vektoren.length, mittel = new Float64Array(d);
+  for (const v of vektoren) for (let i = 0; i < d; i++) mittel[i] += v[i] / n;
+  const C = Array.from({ length: d }, () => new Float64Array(d));
+  for (const v of vektoren) {
+    const z = v.map((x, i) => x - mittel[i]);
+    for (let i = 0; i < d; i++) { const zi = z[i]; if (!zi) continue; const Ci = C[i]; for (let j = 0; j < d; j++) Ci[j] += zi * z[j]; }
+  }
+  const komponenten = [];
+  for (let k = 0; k < anzahl; k++) {
+    let b = Array.from({ length: d }, () => Math.random() - 0.5);
+    for (let it = 0; it < 60; it++) {
+      const nb = new Array(d).fill(0);
+      for (let i = 0; i < d; i++) { let s = 0; const Ci = C[i]; for (let j = 0; j < d; j++) s += Ci[j] * b[j]; nb[i] = s; }
+      const norm = Math.hypot(...nb) || 1; b = nb.map((x) => x / norm);
+    }
+    let lam = 0; for (let i = 0; i < d; i++) { let s = 0; for (let j = 0; j < d; j++) s += C[i][j] * b[j]; lam += b[i] * s; }
+    for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) C[i][j] -= lam * b[i] * b[j];
+    komponenten.push(b.map((x) => Math.round(x * 1e5) / 1e5));
+  }
+  return { mittel: Array.from(mittel, (x) => Math.round(x * 1e4) / 1e4), komponenten };
+}
+
+// Mittelwert der SAM-Einbettung (256 Zahlen) je Teilfläche.
+// Pixel (x, y) der Auswertungsgröße w × h → Feld im 64 × 64-Raster der SAM-Eingabe (16 px je Feld).
+function samMerkmale(sp, w, h, e) {
+  const { lab, anzahl } = sp, K = e.kanaele, R = e.raster, flaeche = R * R;
+  const feldBreite = 1024 / R;
+  const fx = new Int32Array(w), fy = new Int32Array(h);
+  for (let x = 0; x < w; x++) fx[x] = Math.min(R - 1, Math.floor(((x + 0.5) * e.breite / w) * e.skala / feldBreite));
+  for (let y = 0; y < h; y++) fy[y] = Math.min(R - 1, Math.floor(((y + 0.5) * e.hoehe / h) * e.skala / feldBreite));
+  // je Teilfläche zählen, wie oft jedes Rasterfeld vorkommt, dann gewichtet mitteln
+  const zaehl = Array.from({ length: anzahl }, () => new Map());
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = lab[y * w + x], f = fy[y] * R + fx[x], z = zaehl[k];
+    z.set(f, (z.get(f) || 0) + 1);
+  }
+  return zaehl.map((z) => {
+    const v = new Array(K).fill(0); let n = 0;
+    for (const [f, c] of z) { n += c; for (let ch = 0; ch < K; ch++) v[ch] += e.daten[ch * flaeche + f] * c; }
+    for (let ch = 0; ch < K; ch++) v[ch] = Math.round(v[ch] / Math.max(1, n) * 1000) / 1000;
+    return v;
+  });
 }
 
 /* ================================================================
@@ -210,12 +306,13 @@ function baumKlasse(knoten, m) {
 }
 
 // Entscheidungsbaum lernen (CART, Gini). X: Array von Merkmalsvektoren, y: Klassen, g: Gewichte.
-function lerneBaum(X, y, g, { tiefe = 9, minBlatt = 40, stufen = 24, mtry = 0, idx0 = null } = {}) {
-  const nf = X[0].length;
+function lerneBaum(X, y, g, { tiefe = 9, minBlatt = 40, stufen = 24, mtry = 0, idx0 = null, erlaubt = null } = {}) {
+  // erlaubt: nur diese Merkmale (Indizes) verwenden
+  const alle = erlaubt || [...Array(X[0].length).keys()], nf = alle.length;
   // mtry > 0: an jedem Knoten nur eine zufällige Auswahl an Merkmalen prüfen (für den Entscheidungswald)
   const merkmalAuswahl = () => {
-    if (!mtry || mtry >= nf) return [...Array(nf).keys()];
-    const a = [...Array(nf).keys()];
+    if (!mtry || mtry >= nf) return alle.slice();
+    const a = alle.slice();
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a.slice(0, mtry);
   };
@@ -250,12 +347,12 @@ function lerneBaum(X, y, g, { tiefe = 9, minBlatt = 40, stufen = 24, mtry = 0, i
 }
 
 // Entscheidungswald: viele Bäume auf zufälligen Stichproben und Merkmalsauswahlen, Mehrheitsentscheid
-function lerneWald(X, y, g, { baeume = 25, tiefe = 10, minBlatt = 8, stufen = 16, mtry = 0 } = {}) {
-  const n = X.length, m = mtry || Math.max(2, Math.round(Math.sqrt(X[0].length)));
+function lerneWald(X, y, g, { baeume = 25, tiefe = 10, minBlatt = 8, stufen = 16, mtry = 0, erlaubt = null } = {}) {
+  const n = X.length, m = mtry || Math.max(2, Math.round(Math.sqrt(erlaubt ? erlaubt.length : X[0].length)));
   const wald = [];
   for (let t = 0; t < baeume; t++) {
     const idx = Array.from({ length: n }, () => Math.floor(Math.random() * n)); // Bootstrap
-    wald.push(lerneBaum(X, y, g, { tiefe, minBlatt, stufen, mtry: m, idx0: idx }));
+    wald.push(lerneBaum(X, y, g, { tiefe, minBlatt, stufen, mtry: m, idx0: idx, erlaubt }));
   }
   return wald;
 }
@@ -351,7 +448,9 @@ function regionMerkmale(sp, merkmale, regelKl, glanz, w, h) {
 // optionen.modell: Entscheidungsbaum (Standard: MAPPING.modell, null = nur Regeln)
 // optionen.merkmale: true = Merkmale je Pixel mit zurückgeben (zum Lernen)
 function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, optionen = {}) {
-      const modell = optionen.modell !== undefined ? optionen.modell : MAPPING.modell;
+      // Modell mit SAM-Merkmalen nur, wenn die SAM-Einbettung vorliegt (sonst fehlen ihm Merkmale)
+      let modell = optionen.modell !== undefined ? optionen.modell : ((optionen.einbettung && MAPPING.modellSam) || MAPPING.modell);
+      if (modell && modell.sam && !optionen.einbettung) modell = MAPPING.modell;
       const { w, h } = mappingGroesse(img);
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -465,11 +564,20 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
       const regelKl = kl.slice();
       const sp = superpixel(L, A, B, w, h, (modell && modell.superpixel) || 400);
       const regionen = { lab: sp.lab, anzahl: sp.anzahl, X: regionMerkmale(sp, merkmale, regelKl, glanz, w, h) };
+      // SAM-Merkmale (Index 28 … 283) anhängen, wenn vorhanden. Ältere Modelle nutzen nur Index 0 … 27.
+      if (optionen.einbettung) {
+        const s = samMerkmale(sp, w, h, optionen.einbettung);
+        // Index 28 … 283: alle 256 SAM-Zahlen; ab 284: verdichtet auf Hauptkomponenten (falls das Modell sie nutzt)
+        const pca = modell && modell.samPca;
+        regionen.X = regionen.X.map((v, k) => v.concat(s[k], pca ? samProjektion(pca, s[k]) : []));
+      }
 
       // 6. Körpermaske: nur Haut/Extremitäten/Rumpf auswerten, Hintergrund nie.
       //    Mit gelerntem Körpermodell (aus markierten Körperumrissen) statt der Hautregeln.
       const koerperModell = optionen.koerperModell !== undefined ? optionen.koerperModell : (modell && modell.koerper);
-      const koerper = koerperModell
+      // optionen.koerperVorgabe: fertige Körpermaske (z. B. von SAM nachgezeichnet, siehe koerperMitSam)
+      const koerper = optionen.koerperVorgabe ? optionen.koerperVorgabe.slice()
+        : koerperModell
         ? koerperAusWald(sp, regionen.X, koerperModell, w, h)
         : koerperMaske(px, sp, regelKl, haut, w, h);
       regionen.imKoerper = koerperAnteilJeRegion(sp, koerper);
@@ -488,7 +596,16 @@ function analysiereBild(img, schwellen = MAPPING.schwellen, mitOverlay = true, o
         const p3 = new Float32Array(sp.anzahl);
         if (modell.drittgradig) for (let k = 0; k < sp.anzahl; k++) p3[k] = waldAnteil(modell.drittgradig, regionen.X[k], 1);
         const istDritt = (k) => !!modell.drittgradig && p3[k] >= modell.schwelleDritt && verbranntP[k] >= (modell.mindestVerbranntDritt || 0);
-        const kr = regionen.X.map((v, k) => (istDritt(k) ? 4 : (verbranntP[k] >= modell.schwelle ? Math.max(1, waldKlasse(modell.klassen, v)) : 0)));
+        // Klasse einer verbrannten Teilfläche. Mit schwelleGrad23: Grad 2–3 schon dann, wenn mindestens dieser
+        // Anteil der Bäume für Blasen/weißlich/drittgradig stimmt (gegen die Unterschätzung von Grad 2–3)
+        const klasseVon = (v) => {
+          if (modell.schwelleGrad23 == null) return Math.max(1, waldKlasse(modell.klassen, v));
+          const s = [0, 0, 0, 0, 0]; for (const b of modell.klassen) s[baumKlasse(b, v)]++;
+          if ((s[2] + s[3] + s[4]) / modell.klassen.length < modell.schwelleGrad23) return 1;
+          let kk = 2; for (const c of [3, 4]) if (s[c] > s[kk]) kk = c;
+          return kk;
+        };
+        const kr = regionen.X.map((v, k) => (istDritt(k) ? 4 : (verbranntP[k] >= modell.schwelle ? klasseVon(v) : 0)));
         for (let i = 0; i < n; i++) if (istDritt(sp.lab[i]) && regionen.imKoerper[sp.lab[i]] >= 0.3) koerper[i] = 1;
         // Literaturregel: sehr dunkle (braun-schwarze, verkohlte) Flächen, die überwiegend von Körper umgeben
         // sind, imponieren drittgradig – unabhängig von Stufe 1. Dunkle Flächen am Körperrand ohne

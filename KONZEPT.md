@@ -57,12 +57,17 @@ Präklinisch und stationär: Ärztinnen und Ärzte, Notfallsanitäterinnen und N
 |---|---|
 | Ablauf mit 5 Screens und Bericht, Weiter/Zurück, Fortschrittsleiste | im Web-Prototyp vorhanden |
 | Screen 1 Patientenassessment (Alter, Geschlecht, Unfallzeitpunkt) | vorhanden |
-| Screen 2 Body Mapping (Vorder- und Rückseite, 13 Regionen) mit VKOF-Schätzung (Lund und Browder, Handflächenregel) | vorhanden, mindestens eine Region nötig; VKOF-Werte Entwurf (spec.md 3f) |
+| Schnellmodus (nur Alter, Region, Foto → Bericht) | vorhanden (spec.md 3j) |
+| Screen 1 Unfallhergang und Risikofaktoren (Gewicht, Mechanismus, Inhalation, zirkulär, Gelenke, Begleitverletzungen, ABCD) | vorhanden, für die Entscheidungsunterstützung |
+| Screen 2 Body Mapping (Vorder- und Rückseite, 13 Regionen) | vorhanden; VKOF wird ausschließlich automatisch aus dem Foto errechnet (spec.md 3f/3g) |
+| Foto-Auswertung mit vortrainiertem Segmentierungsmodell SlimSAM + gelernten Entscheidungswäldern | vorhanden, im Browser; Messwerte spec.md 3k |
+| Bericht: VKOF, Entscheidungsunterstützung (Zentrum, Intensivstation, Volumen inkl. Kinder, Débridement, Präklinik), modifizierter ABSI | vorhanden, ENTWURF (spec.md 3i), vom Medizin-Team zu prüfen |
 | Screen 3 Foto mit Anleitung, Hilfsrahmen, Prüfung von Auflösung, Schärfe, Belichtung; Vollständigkeit zum Bestätigen | vorhanden. Prüfwerte vorläufig, an Testbildern geprüft |
 | Screen 4 Klinische Befundmatrix | vorhanden, wird mit dem Foto verrechnet (spec.md 3c, Entwurf) |
 | Screen 5 Tiefenkarte (nur Körper, gelerntes Modell, ärztliche Korrektur und Bestätigung), Burn Depth Scale, Profil, Tiefenkorridor, Pflichtsätze, Unsicherheiten, Fläche im Foto → % Körperoberfläche | vorhanden; Werte Entwurf (spec.md 3d–3g) |
 | Burn Assessment Report mit Drucken / PDF | vorhanden |
-| KI-Auswertung (Claude über den Server) und echte Segmentierungsmaske | offen, nächster Schritt |
+| KI-Auswertung (Claude über den Server) | vorbereitet, braucht API-Schlüssel |
+| nnU-Net | offen: kein öffentliches vortrainiertes Modell; braucht GPU und mehr markierte Bilder |
 | Regel für den Tiefenkorridor | Platzhalter (Schichten ab 10 %), Medizin-Team |
 | Flutter-App | offen (nach dem Hackathon) |
 

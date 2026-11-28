@@ -196,6 +196,8 @@
   .fv-auswahl summary { cursor: pointer; font-weight: 600; }
   .fv-zeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
   .fv-zeile > span:first-child { min-width: 120px; font-weight: 600; }
+  body.schnell .nur-voll { display: none !important; }
+  .modus-karte { border-color: var(--akzent); }
   .abschnitt-foto { border-top: 1px solid var(--rand); padding-top: 14px; margin-top: 22px; }
 
   /* Entscheidungsunterstützung (CDSS) */
@@ -255,6 +257,14 @@
 <main>
   <!-- ============ Screen 1: Patientenassessment ============ -->
   <section class="screen" id="screen-1" aria-labelledby="t1">
+    <div class="karte modus-karte">
+      <strong>Art der Erfassung</strong>
+      <div class="chips" id="modus" style="margin-top:8px">
+        <label><input type="radio" name="modus" value="schnell"><span>⚡ Schnellmodus: nur Alter, Region und Foto</span></label>
+        <label><input type="radio" name="modus" value="voll" checked><span>Vollständig: mit Unfallhergang, Risikofaktoren und Klinik</span></label>
+      </div>
+      <p class="klein" style="margin:8px 0 0" id="modus-hinweis"></p>
+    </div>
     <div class="karte">
       <h2 id="t1">1 · Patientenassessment</h2>
       <p class="erklaerung">Kurze Angaben zur Person. Keinen Namen und keine Kennung eingeben. Alle Felder sind freiwillig.</p>
@@ -262,11 +272,11 @@
         <label for="alter">Alter (Jahre)</label>
         <input id="alter" type="number" min="0" max="120" inputmode="numeric" placeholder="z. B. 34">
       </div>
-      <fieldset class="klinik-gruppe">
+      <fieldset class="klinik-gruppe nur-voll">
         <legend>Geschlecht</legend>
         <div class="chips" id="geschlecht"></div>
       </fieldset>
-      <div class="feld">
+      <div class="feld nur-voll">
         <label for="unfallzeit">Unfallzeitpunkt</label>
         <div class="zeitreihe">
           <input id="unfallzeit" type="datetime-local">
@@ -276,7 +286,7 @@
         <p class="info" id="hinweis-unfallzeit" style="margin:10px 0 0"></p>
       </div>
     </div>
-    <div class="karte">
+    <div class="karte nur-voll">
       <h3 style="margin-top:0">Unfallhergang und Risikofaktoren</h3>
       <p class="erklaerung">Diese Angaben braucht die Entscheidungsunterstützung im Bericht (Zentrum, Intensivstation, Volumen, präklinische Maßnahmen). „unklar“ wird vorsichtig gewertet.</p>
       <div class="feld">
@@ -379,6 +389,9 @@
 
 <script src="mapping.js"></script>
 <script src="modell.js"></script>
+<!-- Modell mit Merkmalen aus dem vortrainierten Segmentierungsmodell SlimSAM (läuft im Browser, Rückfall: modell.js) -->
+<script src="modell-sam.js"></script>
+<script type="module" src="sam.js"></script>
 <script>
 /* ================================================================
    MEDIZINISCHE VORGABEN
@@ -525,6 +538,19 @@ const VORGABEN = {
     // Kinder: etwa 10 ml/kg KG [SEK, rd-factsheets] – in [LL-K] prüfen.
     // Ab welcher VKOF infundiert wird: keine Leitlinienzahl gefunden → PLATZHALTER 10 % [SEK: Volumenmangelschock ab etwa 10 % möglich].
     volumen: { abVkof: { erw: 10, kind: 10 }, grenzVkof: 5, erwMl: 1000, erwStunden: 2, kindMlProKg: 10, parklandMl: 4 },
+    // KINDER (ENTWURF, auf Anweisung der Teamleitung 28.11.2026) – Quellen: LITERATUR.md Abschnitt 7
+    kinder: {
+      // Präklinisch bis zur Klinikaufnahme: 10 ml/kg KG pro Stunde balancierte Vollelektrolytlösung
+      // [Kindernotfallzentrum Inselspital Bern, Richtlinie Verbrennung/Verbrühung]
+      praeklinischMlProKgH: 10,
+      // Klinik, erste 24 h: Erhaltungsbedarf nach Holliday-Segar (4-2-1-Regel) [AWMF 040-016]
+      // + verbrennungsbedingter Bedarf 2–4 ml/kg KG/% VKOF (modifizierte Parkland-Formel), Hälfte in den ersten 8 h ab Unfall [Inselspital Bern]
+      erhaltung: [[10, 4], [10, 2], [Infinity, 1]], // [kg-Abschnitt, ml/kg/h]
+      parklandKind: [2, 4],
+      erhaltungsLoesung: 'Erhaltungsbedarf mit glukosehaltiger Vollelektrolytlösung (z. B. mit 1 % Glukose) [Inselspital Bern]',
+      // Schätzgewicht ohne Angabe: APLS-Formeln (aktualisiert 2011) – nur Orientierung, möglichst wiegen/Längenmaßband
+      // unter 1 Jahr: 0,5 × Monate + 4 · 1–5 Jahre: 2 × Alter + 8 · 6–15 Jahre: 3 × Alter + 7
+    },
     // Modifizierter ABSI (ENTWURF): Original nach Tobiasen 1982; modifiziert = Punkt für
     // vollschichtige Verbrennung erst ab dieser VKOF (Heidelberger Studie, siehe LITERATUR.md).
     absi: {
@@ -645,12 +671,32 @@ function esc(t) {
 /* ================================================================
    Navigation
    ================================================================ */
+// Schnellmodus: nur Patient (Alter), Region, Foto, Bericht. Bleibt bei „Neue Erfassung“ erhalten.
+let SCHNELL = false;
+const aktiveScreens = () => (SCHNELL ? SCREENS.filter((s) => [1, 2, 3, 6].includes(s.nr)) : SCREENS);
+function nachbarScreen(richtung) {
+  const liste = aktiveScreens(), i = liste.findIndex((s) => s.nr === zustand.screen);
+  const z = liste[i + richtung];
+  return z ? z.nr : null;
+}
+function setzeModus(schnell) {
+  SCHNELL = schnell;
+  document.body.classList.toggle('schnell', schnell);
+  document.querySelectorAll('#modus input').forEach((i) => { i.checked = (i.value === 'schnell') === schnell; });
+  $('modus-hinweis').textContent = schnell
+    ? 'Schnellmodus: Nach dem Foto geht es direkt zum Bericht. Die VKOF wird automatisch aus dem Foto errechnet. Unfallhergang, Risikofaktoren und klinische Befunde fehlen – die Empfehlungen sind dann unvollständig.'
+    : 'Vollständige Erfassung mit allen Angaben für die Entscheidungsunterstützung.';
+  zeigeSchritte(); aktualisiereNav();
+}
+$('modus').addEventListener('change', (e) => { if (e.target.name === 'modus') setzeModus(e.target.value === 'schnell'); });
+
 function zeigeSchritte() {
-  $('schritte').innerHTML = SCREENS.map((s) => {
+  const liste = aktiveScreens();
+  $('schritte').innerHTML = liste.map((s, pos) => {
     const kl = s.nr === zustand.screen ? 'aktiv' : (s.nr < zustand.weitester || s.nr <= zustand.weitester && s.nr !== zustand.screen ? 'erledigt' : '');
     const erreichbar = s.nr <= zustand.weitester;
     return `<li class="${kl}"><button type="button" data-nr="${s.nr}" ${erreichbar ? '' : 'disabled'} ${s.nr === zustand.screen ? 'aria-current="step"' : ''}>
-      <span class="strich"></span><span class="nr">${s.nr <= 5 ? s.nr : '✓'}</span><span class="titel">${esc(s.titel)}</span></button></li>`;
+      <span class="strich"></span><span class="nr">${s.nr !== 6 ? pos + 1 : '✓'}</span><span class="titel">${esc(s.titel)}</span></button></li>`;
   }).join('');
 }
 $('schritte').addEventListener('click', (e) => {
@@ -666,6 +712,8 @@ function weiterSperre() {
       if (!zustand.foto) return 'Bitte ein Foto aufnehmen.';
       if (!zustand.vollstaendig) return 'Bitte Vollständigkeit bestätigen.';
       if (zustand.pruefung && zustand.pruefung.hinweise && !zustand.trotzdem) return 'Neues Foto oder „trotz Hinweisen verwenden“.';
+      // Schnellmodus geht direkt zum Bericht: erst wenn das Foto ausgewertet ist
+      if (SCHNELL && !zustand.mapping && !zustand.mappingFehler) return 'Foto wird noch ausgewertet …';
       return '';
     case 5: return zustand.befund ? '' : 'Noch kein Tiefenprofil vorhanden.';
     default: return '';
@@ -677,7 +725,7 @@ function aktualisiereNav() {
   $('btn-weiter').disabled = !!grund;
   $('weiter-grund').textContent = grund;
   $('btn-zurueck').disabled = zustand.screen === 1;
-  $('btn-weiter').textContent = zustand.screen === 5 ? 'Zum Bericht' : 'Weiter';
+  $('btn-weiter').textContent = nachbarScreen(1) === 6 ? 'Zum Bericht' : 'Weiter';
   $('btn-weiter').classList.toggle('versteckt', zustand.screen === 6);
 }
 
@@ -687,13 +735,17 @@ function geheZu(nr) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('aktiv', s.id === 'screen-' + nr));
   if (nr === 3) zeigeFotoVkofAuto();
   if (nr === 5) zeigeProfilScreen();
-  if (nr === 6) zeigeBericht();
+  if (nr === 6) {
+    // Schnellmodus (Schritt 5 übersprungen): Profil ohne KI direkt aus der Foto-Auswertung
+    if (!zustand.befund && zustand.mapping && !zustand.befundIstBeispiel) lokaleAuswertung();
+    zeigeBericht();
+  }
   zeigeSchritte();
   aktualisiereNav();
   window.scrollTo(0, 0);
 }
-$('btn-weiter').addEventListener('click', () => { if (!weiterSperre()) geheZu(zustand.screen + 1); });
-$('btn-zurueck').addEventListener('click', () => { if (zustand.screen > 1) geheZu(zustand.screen - 1); });
+$('btn-weiter').addEventListener('click', () => { const z = nachbarScreen(1); if (!weiterSperre() && z) geheZu(z); });
+$('btn-zurueck').addEventListener('click', () => { const z = nachbarScreen(-1); if (z) geheZu(z); });
 
 /* ================================================================
    Screen 1 · Patientenassessment
@@ -980,6 +1032,7 @@ async function sorgeFuerMapping() {
   if (zustand.foto !== foto) return;
   if (zustand.screen === 5) zeigeProfilScreen();
   zeigeFotoVkofAuto();
+  aktualisiereNav(); // Schnellmodus: „Zum Bericht“ erst nach der Auswertung
 }
 
 // Screen 3: automatisch errechnete VKOF direkt unter dem Foto
@@ -988,7 +1041,7 @@ function zeigeFotoVkofAuto() {
   if (!zustand.foto) { ziel.innerHTML = ''; return; }
   if (zustand.mappingFehler) { ziel.innerHTML = `<div class="meldung">Automatische Auswertung fehlgeschlagen (${esc(zustand.mappingFehler)}).</div>`; return; }
   const m = zustand.mapping;
-  if (!m) { ziel.innerHTML = '<div class="meldung">Die verbrannte Körperoberfläche wird automatisch aus dem Foto errechnet …</div>'; return; }
+  if (!m) { ziel.innerHTML = `<div class="meldung">Die verbrannte Körperoberfläche wird automatisch aus dem Foto errechnet …${MAPPING.modellSam ? ' (Bildanalyse mit dem vortrainierten Modell SAM, etwa 10 Sekunden)' : ''}</div>`; return; }
   ziel.innerHTML = `
     <h3>Automatisch erkannte Verbrennungsareale</h3>
     <div class="karte-tiefen mapping">
@@ -1006,6 +1059,7 @@ function mappingKarteHTML(m, mitVkof = true) {
     `<li><i style="background:rgb(${k.farbe.join(',')})"></i><span>${esc(k.name)}${m.gefunden ? ` · <strong>${prozentText(f[i])}</strong>` : ''}</span></li>`).join('');
   const verfahren = m.quelle === 'ki'
     ? 'Markierung durch die KI (Claude), Ränder an die Farbgrenzen im Foto angelegt.'
+    : m.mitSam ? 'Markierung durch ein aus den Team-Markierungen gelerntes Modell, das zusätzlich Bildmerkmale des vortrainierten Segmentierungsmodells SAM nutzt (läuft auf diesem Gerät). Am einzelnen Bild sind Fehler möglich: bitte prüfen.'
     : (MAPPING.modell ? 'Markierung durch ein aus den Team-Markierungen gelerntes Modell, eingestellt darauf, die Fläche weder zu über- noch zu unterschätzen. Am einzelnen Bild sind Fehler möglich: bitte prüfen.' : 'Farbbasierte Markierung aus Pixeln und Farbunterschieden zur gesunden Haut.');
   return `
     <h3>Burn Depth Mapping · Tiefenkarte</h3>
@@ -1574,6 +1628,19 @@ function cdssVkof() {
   return { haupt, g3, vollschicht, klinikTief, foto: f };
 }
 
+// Schätzgewicht für Kinder aus dem Alter (APLS, aktualisiert 2011). Nur Orientierung.
+function schaetzgewicht(alter) {
+  if (alter == null || alter < 0 || alter >= VORGABEN.cdss.kindBisAlter) return null;
+  const kg = alter < 1 ? 0.5 * Math.max(0, alter * 12) + 4 : alter <= 5 ? 2 * alter + 8 : 3 * alter + 7;
+  return Math.round(kg);
+}
+// Erhaltungsbedarf in ml/h nach Holliday-Segar (4-2-1-Regel)
+function erhaltungMlProH(kg) {
+  let rest = kg, ml = 0;
+  for (const [abschnitt, mlProKg] of VORGABEN.cdss.kinder.erhaltung) { const t = Math.min(rest, abschnitt); ml += t * mlProKg; rest -= t; if (rest <= 0) break; }
+  return ml;
+}
+
 function absiBand(p) { return VORGABEN.cdss.absi.ueberleben.find(([bis]) => p <= bis); }
 function absiBerechnen(d) {
   const A = VORGABEN.cdss.absi, alter = zahl(zustand.patient.alter), g = zustand.patient.geschlecht, inh = zustand.risiko.inhalation;
@@ -1657,13 +1724,17 @@ function cdssAuswerten() {
     titel: itsGruende.length ? 'Intensivmedizinische Behandlung bzw. Überwachung wahrscheinlich nötig' : vk == null ? 'Nicht beurteilbar: VKOF fehlt' : 'Kein Hinweis auf Intensivpflicht aus den Angaben' };
 
   // --- Volumen ---
-  const V = C.volumen, kg = zahl(zustand.patient.gewicht);
+  const V = C.volumen, KI = C.kinder, kgAngabe = zahl(zustand.patient.gewicht);
+  // Kinder ohne Gewichtsangabe: Schätzgewicht aus dem Alter (APLS), deutlich als Schätzung gekennzeichnet
+  const kgSchaetz = !kgAngabe && kind ? schaetzgewicht(alter) : null;
+  const kg = kgAngabe || kgSchaetz;
+  const kgText = kgAngabe ? `${kgAngabe} kg` : kgSchaetz ? `geschätzt ${kgSchaetz} kg (aus dem Alter nach APLS – möglichst wiegen)` : '';
   const ab = V.abVkof[gruppe];
   const vol = { status: vk == null ? 'unbekannt' : vk >= ab ? 'ja' : vk >= V.grenzVkof ? 'pruefen' : 'nein', punkte: [] };
   if (r.instabil === 'ja' && vol.status !== 'ja') vol.status = 'ja';
   vol.titel = vol.status === 'ja' ? 'Volumentherapie voraussichtlich notwendig' : vol.status === 'pruefen' ? 'Volumentherapie erwägen' : vol.status === 'nein' ? 'Volumentherapie wegen der Verbrennung voraussichtlich nicht nötig' : 'Nicht beurteilbar: VKOF fehlt';
   if (vol.status === 'ja' || vol.status === 'pruefen') {
-    if (kind) vol.punkte.push(`Kinder: etwa ${V.kindMlProKg} ml/kg KG${kg ? ` = etwa ${Math.round(V.kindMlProKg * kg)} ml` : ' (Gewicht angeben für ml-Wert)'} balancierte, vorgewärmte Vollelektrolytlösung [Sekundärquelle – in Leitlinie 006-128 prüfen].`);
+    if (kind) vol.punkte.push(`Kinder präklinisch: ${KI.praeklinischMlProKgH} ml/kg KG pro Stunde${kg ? ` = etwa ${Math.round(KI.praeklinischMlProKgH * kg)} ml/h (Gewicht ${kgText})` : ' (Alter oder Gewicht angeben für ml-Wert)'} balancierte, vorgewärmte Vollelektrolytlösung bis zur Klinikaufnahme [Inselspital Bern; in Leitlinie 006-128 prüfen].`);
     else vol.punkte.push(`Erwachsene: ${V.erwMl} ml balancierte kristalloide Vollelektrolytlösung, vorgewärmt, in den ersten ${V.erwStunden} Stunden nach dem Unfall [Leitlinie 044-001].`);
     vol.punkte.push('Präklinisch keine Formeln (Parkland/Baxter) verwenden [Leitlinie 044-001].');
     if (!kind) vol.punkte.push('Anhaltende Hypotonie trotz ausreichender Volumengabe: Noradrenalin [Leitlinie 044-001, Update 2025].');
@@ -1674,6 +1745,14 @@ function cdssAuswerten() {
       const ges = V.parklandMl * kg * vk;
       vol.punkte.push(`Nur zur Orientierung für die Klinik, nicht präklinisch: Parkland-Formel ${V.parklandMl} ml × ${kg} kg × ${pz(vk).replace(' %', '')} = etwa ${Math.round(ges / 100) * 100} ml in 24 h, davon die Hälfte in den ersten 8 h ab Unfall.`);
     }
+    if (kind && kg && vk) {
+      // Erhaltungsbedarf (4-2-1) + verbrennungsbedingter Bedarf (2–4 ml/kg/% VKOF in 24 h)
+      const erh = erhaltungMlProH(kg), [p0, p1] = KI.parklandKind;
+      const v0 = p0 * kg * vk, v1 = p1 * kg * vk, r10 = (x) => Math.round(x / 10) * 10;
+      vol.punkte.push(`Nur zur Orientierung für die Klinik (Kinder, Gewicht ${kgText}): Erhaltungsbedarf nach Holliday-Segar (4-2-1) etwa ${r10(erh)} ml/h. ${KI.erhaltungsLoesung}.`);
+      vol.punkte.push(`Zusätzlich verbrennungsbedingt ${p0}–${p1} ml × ${Math.round(kg * 10) / 10} kg × ${pz(vk).replace(' %', '')} = etwa ${r10(v0)}–${r10(v1)} ml in 24 h, davon die Hälfte in den ersten 8 h ab Unfall (etwa ${r10(v0 / 2 / 8)}–${r10(v1 / 2 / 8)} ml/h) [Inselspital Bern]. Steuerung nach Urinausscheidung und Kreislauf.`);
+    }
+    if (kind && kgSchaetz) vol.punkte.push('Gewicht wurde aus dem Alter geschätzt (APLS-Formel); bei kranken oder sehr kleinen/großen Kindern ungenau – Gewicht eintragen, sobald bekannt.');
   }
 
   // --- Débridement / Dusch-Débridement ---
@@ -1747,8 +1826,9 @@ function cdssHTML(c) {
   return `
     <section class="cdss">
       <div class="cdss-band">Entscheidungsunterstützung · ENTWURF nach AWMF-Leitlinien 044-001 (Erwachsene) und 006-128 (Kinder) · vom Medizin-Team zu prüfen · ersetzt keine ärztliche Entscheidung</div>
+      ${SCHNELL ? '<p class="meldung" style="margin:0 0 10px"><strong>Schnellmodus:</strong> Unfallhergang, Risikofaktoren (z. B. Inhalationstrauma, Strom) und klinische Befunde wurden nicht erfasst. Die Empfehlungen beruhen nur auf Alter, Region und Foto und sind unvollständig.</p>' : ''}
       ${vkofBlock}
-      ${c.kind ? '<p class="klein" style="margin:6px 0 0">Kind (unter 16 Jahren): Es gelten die Schwellen der Kinder-Leitlinie.</p>' : ''}
+      ${c.kind ? '<p class="klein" style="margin:6px 0 0">Kind (unter 16 Jahren): Es gelten die Schwellen der Kinder-Leitlinie und die Kinder-Berechnung der Flüssigkeit.</p>' : ''}
       <div class="cdss-raster">
         ${kachel(z.status, 'Verbrennungszentrum', z.titel,
           (z.ja.length ? '<strong>Erfüllte Kriterien:</strong>' + liste(z.ja) : '')
@@ -1837,6 +1917,7 @@ $('btn-neustart').addEventListener('click', () => {
   geheZu(1);
 });
 
+setzeModus(false);
 geheZu(1);
 </script>
 </body>

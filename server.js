@@ -20,6 +20,11 @@ const TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  // Segmentierungsmodell (public/vendor, läuft im Browser)
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json; charset=utf-8',
+  '.onnx': 'application/octet-stream',
 };
 
 /* ================================================================
@@ -104,14 +109,18 @@ async function markierWerkzeug(req, res, url) {
     // Gelerntes Modell als public/modell.js speichern (nur vom eigenen Rechner)
     if (!lokal) return json(403, { fehler: 'Speichern nur am eigenen Rechner (localhost).' });
     let d;
-    try { d = JSON.parse(await leseBody(req, 8 * 1024 * 1024)); } catch { return json(400, { fehler: 'Ungültige Daten' }); }
+    try { d = JSON.parse(await leseBody(req, 32 * 1024 * 1024)); } catch { return json(400, { fehler: 'Ungültige Daten' }); }
     const m = d && d.modell;
     const okWald = m && m.art === 'wald' && Array.isArray(m.baeume) && m.baeume.length;
     const okZwei = m && m.art === 'zweistufig' && Array.isArray(m.verbrannt) && m.verbrannt.length && Array.isArray(m.klassen) && m.klassen.length && Number.isFinite(m.schwelle);
     if (!okWald && !okZwei) return json(400, { fehler: 'Ungültiges Modell' });
     const kopf = String(d.info || '').split('\n').map((z) => '// ' + z.replace(/[^\x20-\x7EäöüÄÖÜß%→–·]/g, '')).join('\n');
-    const inhalt = `// Wund-AI · Gelerntes Modell für das Burn Depth Mapping (ENTWURF, nicht validiert)\n${kopf}\n// Zum Abschalten: die Zeile unten auskommentieren (dann gelten nur die Farbregeln).\nMAPPING.modell = ${JSON.stringify(m)};\n`;
-    fs.writeFileSync(path.join(PUBLIC_DIR, 'modell.js'), inhalt);
+    // ziel 'sam': Modell mit SAM-Merkmalen in eigene Datei (das bisherige Modell bleibt als Rückfall erhalten)
+    const sam = d.ziel === 'sam';
+    const inhalt = sam
+      ? `// Wund-AI · Gelerntes Modell MIT SAM-Merkmalen (SlimSAM, sam.js) für das Burn Depth Mapping (ENTWURF, nicht validiert)\n${kopf}\n// Zum Abschalten: die Zeile unten auskommentieren (dann gilt das bisherige Modell aus modell.js).\nMAPPING.modellSam = ${JSON.stringify(m)};\n`
+      : `// Wund-AI · Gelerntes Modell für das Burn Depth Mapping (ENTWURF, nicht validiert)\n${kopf}\n// Zum Abschalten: die Zeile unten auskommentieren (dann gelten nur die Farbregeln).\nMAPPING.modell = ${JSON.stringify(m)};\n`;
+    fs.writeFileSync(path.join(PUBLIC_DIR, sam ? 'modell-sam.js' : 'modell.js'), inhalt);
     return json(200, { ok: true, bytes: inhalt.length });
   }
   if (req.method === 'GET' && url.pathname.startsWith('/daten/')) {
@@ -342,7 +351,8 @@ const server = http.createServer((req, res) => {
     }
     res.writeHead(200, {
       'Content-Type': TYPES[path.extname(datei)] || 'application/octet-stream',
-      'Cache-Control': 'no-store',
+      // Modelldateien (rund 29 MB) dürfen im Browser zwischengespeichert werden; alles andere nicht
+      'Cache-Control': pfad.startsWith('/vendor/') ? 'public, max-age=604800' : 'no-store',
     });
     res.end(req.method === 'HEAD' ? undefined : inhalt);
   });

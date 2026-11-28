@@ -44,9 +44,15 @@ Immer gilt: keine Ampel, keine feste Diagnose. Im Ergebnis stehen immer „Eine 
 | `KONZEPT.md` | App-Konzept: 5 Screens, Bericht, Farbkonzept, Technik, Umsetzungsstand |
 | `spec.md` | Medizinische Vorgaben: Burn Depth Scale, Pflichtsätze, was die App nie tut. Nur das Medizin-Team ändert sie. |
 | `server.js` | Kleiner Server, liefert die Seite aus. Start: `node --env-file=.env server.js` |
+| `vendor-laden.js` | **Einmalig nach dem Klonen:** `node vendor-laden.js` lädt `public/vendor/transformers.min.js` (0,6 MB, Apache-2.0). Die Datei liegt nicht im Repository, weil GitHubs Geheimnis-Scanner darin fälschlich einen API-Schlüssel meldet. Ohne sie läuft die App ohne SAM mit dem bisherigen Modell. |
 | `public/index.html` | Die App: Foto-Upload, Vorschau, Befund mit Burn Depth Scale. Beispielbefunde unter `?demo=1` |
 | `public/mapping.js` | Farbanalyse für das Burn Depth Mapping (Regeln und Schwellen, siehe `spec.md` 3d). Wird von App und Markier-Werkzeug genutzt. |
 | `public/modell.js` | Gelerntes zweistufiges Modell (verbrannt ja/nein mit hoher Sensitivität, dann Klasse), aus den Team-Markierungen gelernt; Messwerte stehen im Dateikopf |
+| `public/sam.js` | Anbindung des vortrainierten Segmentierungsmodells SlimSAM (Apache-2.0). Läuft im Browser, lädt nichts aus dem Internet, das Foto verlässt das Gerät nicht. Liefert Bildmerkmale und zeichnet den Körperumriss nach. |
+| `public/modell-sam.js` | Gelerntes Modell, das zusätzlich die SAM-Merkmale nutzt. Fehlt SAM, gilt automatisch `modell.js`. Messwerte im Dateikopf. |
+| `public/vendor/` | Mitgelieferte Dateien: transformers.js 4.3.2, ONNX Runtime (WebAssembly), SlimSAM-Modell (zusammen ca. 29 MB, Apache-2.0) |
+| `public/werkzeug/sam-training.js` | Training und ehrliche Messung (Kreuzvalidierung nach Bildgruppen) der Modelle mit und ohne SAM, nur am eigenen Rechner |
+| `backup/` | Lokale Sicherung vor dem Einbau von SAM (nicht auf GitHub, enthält private Markierungen). Git-Markierung: `backup-vor-segmentierungsmodell` |
 | `public/markieren.html` | Markier-Werkzeug fürs Team: Testbilder aus `daten/` markieren (Pinsel, Zauberstab, Tastenkürzel), mit dem App-Vorschlag vergleichen, Farbschwellen abstimmen. Nur über den Server öffnen: `http://localhost:3000/markieren.html` |
 | `daten/markierungen/` | Vom Team gespeicherte Markierungen (eine JSON-Datei pro Bild), Grundlage zum Abstimmen der Farbanalyse |
 | `daten/privat/` | Eigene Fotos des Teams (mit Einwilligung). **Nur lokal:** per `.gitignore` von GitHub ausgeschlossen, ebenso ihre Markierungen (`daten/markierungen/privat__*`). Der Server zeigt sie nur am eigenen Rechner, nicht im WLAN. |

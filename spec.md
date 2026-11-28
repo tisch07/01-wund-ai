@@ -259,6 +259,24 @@ Reihenfolge im Bericht:
 
 Neue Eingaben: Schritt 1 Gewicht, Mechanismus, Inhalationstrauma, zirkulär, große Gelenke/Achsel, Begleitverletzungen/Vorerkrankungen, gestörtes ABCD. Schritt 2 nur noch Regionswahl (keine Flächeneingabe).
 
+**Kinder (ENTWURF, Anweisung der Teamleitung 28.11.2026):**
+- Ohne Gewichtsangabe Schätzgewicht aus dem Alter nach APLS (aktualisiert 2011): unter 1 Jahr 0,5 × Monate + 4; 1–5 Jahre 2 × Alter + 8; 6–15 Jahre 3 × Alter + 7. Immer als „geschätzt – möglichst wiegen“ gekennzeichnet.
+- Präklinisch 10 ml/kg KG pro Stunde balancierte Vollelektrolytlösung bis zur Klinikaufnahme (Inselspital Bern).
+- Zur Orientierung für die Klinik: Erhaltungsbedarf nach Holliday-Segar (4-2-1: 4 ml/kg/h für die ersten 10 kg, 2 ml/kg/h für 10–20 kg, 1 ml/kg/h darüber; AWMF 040-016) mit glukosehaltiger Lösung, plus verbrennungsbedingt 2–4 ml/kg/% VKOF in 24 h, Hälfte in den ersten 8 h (modifizierte Parkland-Formel, Inselspital Bern).
+- Offen: gegen AWMF 006-128 prüfen; Formel für Säuglinge (Erhaltung bis 6 ml/kg/h möglich).
+
+## 3j. Schnellmodus
+In Schritt 1 wählbar. Erfasst werden nur Alter, Körperregion(en) und Foto; danach direkt der Bericht (Schritte Klinik und Tiefenprofil entfallen, das Profil kommt dann ohne KI aus der Foto-Auswertung). „Zum Bericht“ erst, wenn das Foto ausgewertet ist. Der Bericht trägt den Hinweis, dass Unfallhergang, Risikofaktoren und klinische Befunde fehlen und die Empfehlungen unvollständig sind. Kinder: Schätzgewicht aus dem Alter.
+
+## 3k. Vortrainiertes Segmentierungsmodell (SAM) für die Foto-Auswertung
+Auf Anweisung der Teamleitung (27./28.11.2026) zur Qualitätssteigerung. Backup des vorherigen Stands: Git-Markierung `backup-vor-segmentierungsmodell` und Ordner `backup/`.
+- **SlimSAM** (Apache-2.0) läuft im Browser (`public/sam.js`, Dateien in `public/vendor/`), lädt nichts aus dem Internet; das Foto verlässt das Gerät nicht. Rechenzeit etwa 5–10 Sekunden pro Foto.
+- SAM beschreibt jede Bildstelle mit 256 Zahlen; je Teilfläche gemittelt, ergänzen sie die 28 bisherigen Farb- und Formmerkmale der Entscheidungswälder (`public/modell-sam.js`). Ohne SAM gilt automatisch `modell.js`.
+- Neu: **Schwelle für Grad 2–3** – eine verbrannte Teilfläche gilt als Grad 2–3, wenn mindestens 30 % der Bäume dafür stimmen (vorher Mehrheit). Grund: Der Grad-2–3-Anteil an der Körperfläche wurde stark unterschätzt.
+- Gemessen mit Kreuzvalidierung nach 7 Bildgruppen, beide Varianten gleich (Werkzeug `public/werkzeug/sam-training.js`), bisher → mit SAM: Körperumriss 69 % → 78 %; Grad 3 erkannt 7 % → 13 %; Anteil verbrannt an der Körperfläche mittlerer Fehler 19,0 → 15,7 Pp; Grad-2–3-Anteil an der Körperfläche Verzerrung −18,2 → −3,6 Pp, mittlerer Fehler 21,8 → 17,9 Pp.
+- Ehrliche Grenzen: Fehler am einzelnen Bild bleiben groß (im Mittel 15–18 Pp beim Anteil an der Körperfläche, nur 13 Bilder mit Körperumriss); Grad 3 bleibt unzuverlässig. Getestet und verworfen: SAM zeichnet den Körperumriss nach (kein Gewinn).
+- nnU-Net: Kein öffentliches vortrainiertes Modell für Verbrennungs-/Wundfotos gefunden; eigenes Training braucht eine NVIDIA-Grafikkarte und mehr markierte Bilder. Entscheidung Team: zunächst SAM-Weg.
+
 ## 4. Was die App nie tut
 - ~~Keine Therapieempfehlung~~ → ersetzt durch Abschnitt 3i (Entwurf, auf Anweisung). Keine Medikamentendosierungen außer den Volumenangaben der Leitlinie.
 - Keine eindeutige Diagnose, keine Ampel für die Verbrennungstiefe
