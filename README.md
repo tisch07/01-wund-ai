@@ -68,6 +68,7 @@ Ablauf **vollständig**, Beispiel: Kind, 4 Jahre, Verbrühung an Rumpf und Hand.
 | **VKOF aus dem Foto** | Erkennt Körper und verbrannte Areale im Foto und rechnet über die Tabelle nach **Lund und Browder** in Prozent der Körperoberfläche um. Mehrere Regionen pro Foto, je „eine Seite“ oder „rundum“. Ausgabe mit Spanne. Grad 1 zählt nicht zur VKOF. |
 | **Bildmodell** | Vortrainiertes Segmentierungsmodell **SlimSAM** (Apache-2.0) plus Entscheidungswälder, die an den Markierungen des Teams gelernt wurden. Am Laptop läuft alles im Browser. Handys haben für SAM zu wenig Arbeitsspeicher: dort rechnet SAM auf dem Vercel-Server (Funktion `/api/sam`, etwa 13 Sekunden), der Rest wieder auf dem Handy. |
 | **Mehrfachaufnahme** | Bis zu 6 Fotos (z. B. Vorder- und Rückseite), jedes einzeln ausgewertet und korrigierbar. Die VKOF wird über alle Fotos zusammengezählt, doppelt gewählte Regionen zählen nur einmal. |
+| **Körperregion automatisch** | Zeigt das Foto genug vom Körper, erkennt ein vortrainiertes Modell (MediaPipe Pose, im Browser) die Körperhaltung und schlägt die sichtbaren Regionen vor, mit Ansicht von vorne oder hinten. Ärztlich bestätigen oder ändern. Bei Nahaufnahmen gibt es keinen Vorschlag. |
 | **Ärztliche Kontrolle** | Markierung mit Pinsel, Zauberstab oder Polygon korrigieren und bestätigen. Die VKOF rechnet sich sofort neu. |
 | **Entscheidungsunterstützung** | Verbrennungszentrum (mit Kriterien und Zeitpunkt), Intensivstation, Volumentherapie, Débridement / Dusch-Débridement, präklinische Maßnahmen als Checkliste. |
 | **Kinder** | Lund und Browder für das **genaue Alter**, Kinder-Schwellen (Grad 2 ≥ 10 %, Grad 3 ≥ 5 %), Schätzgewicht nach APLS, Flüssigkeit nach Gewicht (präklinisch 10 ml/kg/h, Klinik Holliday-Segar plus 2–4 ml/kg/% VKOF), **kein ABSI**. |
@@ -161,6 +162,7 @@ Pp = Prozentpunkte. Die starke Unterschätzung von Grad 2–3 ist behoben. Am ei
 | SlimSAM ([Xenova/slimsam-77-uniform](https://huggingface.co/Xenova/slimsam-77-uniform)) | Apache-2.0 |
 | [transformers.js](https://github.com/huggingface/transformers.js) 4.3.2 | Apache-2.0 |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) | MIT |
+| [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) (lite) und `@mediapipe/tasks-vision` 1.2.3 | Apache-2.0 |
 | Schrift IBM Plex (Präsentationsseite, über Google Fonts) | SIL Open Font License |
 | Testbilder | einzeln in `daten/testbilder/referenz.csv` (CC0, CC BY, CC BY-SA, gemeinfrei) |
 

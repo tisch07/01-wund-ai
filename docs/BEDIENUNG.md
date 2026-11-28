@@ -107,6 +107,8 @@ Darunter erscheinen:
 - Jedes Foto braucht seine eigene Bestätigung „Die ganze Wunde ist im Bild“.
 - In Schritt 5 lässt sich über dieselbe Bildleiste jedes Foto einzeln prüfen, korrigieren und bestätigen.
 
+**Körperregion automatisch erkannt:** Zeigt ein Foto genug vom Körper (z. B. Oberkörper, ganzer Arm mit Schulter), erkennt die App die Körperhaltung und trägt die sichtbaren Regionen selbst ein, mit „Ansicht von vorne“ oder „von hinten“. Darunter steht, wo die Verbrennung vor allem liegt. Bitte prüfen: **„Regionen stimmen“** antippen oder unten ändern. Bei Nahaufnahmen (nur Wunde, Hand, Finger) erkennt die App keine Region und bittet darum, sie zu wählen.
+
 **Tipps für gute Fotos:** senkrecht über der Wunde, ganze Wunde im Bild, gleichmäßiges Licht ohne harte Schatten, nicht gegen das Licht, ruhig halten.
 
 <br clear="right">

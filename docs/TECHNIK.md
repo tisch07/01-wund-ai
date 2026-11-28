@@ -147,6 +147,8 @@ Gesamt-VKOF = Σ  VKOF des Fotos × Anteil, der zählt
 Anteil, der zählt = Σ (sichtbare KOF der Region / max(1, Summe der Sichtfaktoren dieser Region über alle Fotos)) / sichtbare KOF des Fotos
 ```
 
+**Körperregion automatisch (spec.md 3n):** `public/koerper.js` lädt MediaPipe Pose Landmarker lite (`vendor/mediapipe/`, 21 MB: `vision_bundle.mjs`, `wasm/vision_wasm_internal.{js,wasm}`, `pose_landmarker_lite.task`), erst wenn das erste Foto ausgewertet ist. Nach der Markierung eines Fotos: `punkte(bild)` → 33 Punkte (x, y, Sichtbarkeit) → `regionenAusPunkten(punkte, mapping)`: Körperteile als Strecken mit Dicke (relativ zur Schulterbreite), Rumpf als Viereck aus Schultern und Hüften, Kopf als Kreis; jedes 2. Körperpixel geht an das nächste Teil. Ansicht vorne/hinten über das Vorzeichen des Kreuzprodukts (rechte → linke Schulter) × (Schultermitte → Hüftmitte). Rechenzeit etwa 0,1 s pro Foto. Ergebnis je Foto in `regionenQuelle` (`auto` | `hand`), `regionenErkennung`, `regionenBestaetigt`.
+
 Beispiel: Rumpf vorne auf Foto 1 „ganz“ und auf Foto 2 nochmal „ganz“ → Summe 2 → jedes Foto zählt für den Rumpf zur Hälfte. Arm rechts auf Foto 1 „eine Seite“ und auf Foto 2 „eine Seite“ → Summe 1 → nichts wird gekürzt (`gesamtVkof()` in `index.html`).
 
 ## Tiefenprofil

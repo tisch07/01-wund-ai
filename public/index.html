@@ -732,10 +732,13 @@ let zustand;
 // so arbeiten Prüfung, Korrektur und Tiefenprofil unverändert mit „dem“ Foto.
 const MAX_FOTOS = 6;
 const FOTO_FELDER = ['foto', 'pruefung', 'vollstaendig', 'trotzdem', 'fotoRegionen', 'fotoSicht', 'mapping', 'mappingLaeuft', 'mappingFehler',
-  'mappingOriginal', 'mappingKorrigiert', 'mappingBestaetigt', 'befund', 'befundIstBeispiel', 'laeuft', 'fehler'];
+  'mappingOriginal', 'mappingKorrigiert', 'mappingBestaetigt', 'befund', 'befundIstBeispiel', 'laeuft', 'fehler',
+  'regionenQuelle', 'regionenErkennung', 'regionenBestaetigt'];
 function leeresFoto() {
   return { foto: null, pruefung: null, vollstaendig: false, trotzdem: false, fotoRegionen: null, fotoSicht: {}, mapping: null, mappingLaeuft: false,
-    mappingFehler: '', mappingOriginal: null, mappingKorrigiert: false, mappingBestaetigt: false, befund: null, befundIstBeispiel: false, laeuft: false, fehler: '' };
+    mappingFehler: '', mappingOriginal: null, mappingKorrigiert: false, mappingBestaetigt: false, befund: null, befundIstBeispiel: false, laeuft: false, fehler: '',
+    // Körperregion: '' = Standard, 'auto' = aus der Körperhaltung erkannt (koerper.js), 'hand' = von Hand gewählt/geändert
+    regionenQuelle: '', regionenErkennung: null, regionenBestaetigt: false };
 }
 function neuerZustand() {
   const z = {
@@ -977,6 +980,13 @@ $('btn-entfernen').addEventListener('click', () => {
   zustand.aktiv = Math.max(0, Math.min(zustand.aktiv, zustand.fotos.length - 1));
   fotoGewechselt();
 });
+// „Regionen stimmen“: automatisch erkannte Regionen ärztlich bestätigen
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-regionen-ok]')) return;
+  zustand.regionenBestaetigt = true;
+  if (zustand.screen === 3) zeigeFotoVkofAuto(); else if (zustand.screen === 5) zeigeProfilScreen();
+  zeigeFotoListen();
+});
 // Bildleisten in Schritt 3 und 5: Foto wählen oder weiteres Foto aufnehmen
 document.addEventListener('click', (e) => {
   const k = e.target.closest('[data-foto-wahl]');
@@ -1181,6 +1191,18 @@ async function sorgeFuerMapping() {
       // Vorschlag merken (für „Vorschlag wiederherstellen“); Korrekturstatus zurücksetzen
       e.mappingOriginal = { k: m.klassen.slice(), b: m.koerper.slice() };
       e.mappingKorrigiert = false; e.mappingBestaetigt = false;
+      // Körperregion aus der Körperhaltung vorschlagen (koerper.js, MediaPipe), wenn nicht schon von Hand gewählt
+      if (e.regionenQuelle !== 'hand') {
+        let r;
+        try {
+          const K = await import('./koerper.js');
+          r = K.regionenAusPunkten(await K.punkte(await ladeBild(foto)), m);
+        } catch (err) { r = { regionen: [], grund: 'Erkennung nicht verfügbar' }; console.warn('Körperregion:', err && err.message); }
+        if (e.foto === foto && e.regionenQuelle !== 'hand') {
+          e.regionenErkennung = r;
+          if (r.regionen.length) { e.fotoRegionen = new Set(r.regionen); e.regionenQuelle = 'auto'; e.regionenBestaetigt = false; }
+        }
+      }
       if (e === aktivesFoto()) { KORR.rueck = []; KORR.poly = []; }
     }
   } catch (err) {
@@ -1293,7 +1315,8 @@ function gesamtVkof() {
     const { v } = x;
     // Anteil der sichtbaren Fläche, der nach dem Kürzen doppelter Regionen zählt
     const zaehlt = v.sichtbar ? v.teile.reduce((s, t) => s + t.sichtbar / Math.max(1, summeFaktor[t.id]), 0) / v.sichtbar : 0;
-    const beitrag = { nr: x.nr, v, zaehlt, vkof23: v.vkof23 * zaehlt, bestaetigt: x.e.mappingBestaetigt, gefunden: x.e.mapping.gefunden };
+    const beitrag = { nr: x.nr, v, zaehlt, vkof23: v.vkof23 * zaehlt, bestaetigt: x.e.mappingBestaetigt, gefunden: x.e.mapping.gefunden,
+      regionenAuto: x.e.regionenQuelle === 'auto', regionenOffen: x.e.regionenQuelle === 'auto' && !x.e.regionenBestaetigt };
     g.fotos.push(beitrag);
     g.vkof23 += beitrag.vkof23; g.vkof3 += v.vkof3 * zaehlt; g.kof1 += v.kof1 * zaehlt;
     if (v.spanne23 && v.spanneAlle) {
@@ -1305,6 +1328,8 @@ function gesamtVkof() {
   g.gefunden = g.fotos.some((b) => b.gefunden);
   g.alleBestaetigt = g.fotos.every((b) => b.bestaetigt);
   g.bestaetigtAnzahl = g.fotos.filter((b) => b.bestaetigt).length;
+  g.regionenOffen = g.fotos.filter((b) => b.regionenOffen).length;
+  g.regionenAuto = g.fotos.filter((b) => b.regionenAuto).length;
   return g;
 }
 function gesamtRegionenText(g) {
@@ -1315,7 +1340,7 @@ function gesamtVkofHTML() {
   if (!g) return '';
   return `<div class="vkof-gesamt">
     <div class="vkof-gross" style="margin:0"><span class="vkof-zahl">${prozentText(g.vkof23 / 100, 1)}</span><span class="vkof-text">VKOF (Grad 2–3) aus allen ${g.anzahl} Fotos zusammen${g.spanne23 ? `<br><span style="font-weight:400;font-size:0.9rem">Spanne ${prozentText(g.spanne23[0] / 100, 1)} bis ${prozentText(g.spanne23[1] / 100, 1)}</span>` : ''}</span></div>
-    <ul class="klein">${g.fotos.map((b) => `<li>Foto ${b.nr} (${esc(fotoRegionenText(b.v))}): ${prozentText(b.vkof23 / 100, 1)}${b.zaehlt < 0.999 ? ' (doppelte Region anteilig gekürzt)' : ''}${b.bestaetigt ? ' · bestätigt' : ''}</li>`).join('')}</ul>
+    <ul class="klein">${g.fotos.map((b) => `<li>Foto ${b.nr} (${esc(fotoRegionenText(b.v))}): ${prozentText(b.vkof23 / 100, 1)}${b.zaehlt < 0.999 ? ' (doppelte Region anteilig gekürzt)' : ''}${b.bestaetigt ? ' · bestätigt' : ''}${b.regionenAuto ? (b.regionenOffen ? ' · Regionen erkannt, nicht bestätigt' : ' · Regionen erkannt und bestätigt') : ''}</li>`).join('')}</ul>
     ${g.offen ? `<p class="klein" style="margin:4px 0 0">${g.offen} Foto(s) noch nicht ausgewertet oder ohne Region – fehlen in der Summe.</p>` : ''}
     ${g.doppelt.length ? `<p class="klein" style="margin:4px 0 0"><strong>Achtung:</strong> ${esc(g.doppelt.map((id) => REGIONEN[id]).join(', '))} ist auf mehreren Fotos zusammen mehr als einmal gewählt. Bitte je Foto „eine Seite“ wählen (z. B. Vorder- und Rückseite), sonst wird gekürzt.</p>` : ''}
   </div>`;
@@ -1334,8 +1359,15 @@ function fotoVkofHTML(m, ort = 's5') {
           <label><input type="radio" name="fv-${ort}-${id}" data-fv-sicht="${id}" value="seite" ${s === 'seite' ? 'checked' : ''}><span>eine Seite</span></label>
           <label><input type="radio" name="fv-${ort}-${id}" data-fv-sicht="${id}" value="ganz" ${s === 'ganz' ? 'checked' : ''}><span>rundum / ganz</span></label>
         </span></div>`; }).join('');
-  const auswahl = `
-    <details class="fv-auswahl" ${v ? '' : 'open'}><summary>Welche Körperregionen zeigt ${dieses}? <span class="klein">(${v ? esc(fotoRegionenText(v)) : 'bitte wählen'})</span></summary>
+  const erk = zustand.regionenErkennung;
+  const erkannt = zustand.regionenQuelle === 'auto'
+    ? `<div class="info" style="margin:8px 0"><strong>Körperregion automatisch erkannt</strong> (aus der Körperhaltung, Ansicht von ${erk && erk.ansicht === 'hinten' ? 'hinten' : 'vorne'}): ${esc(fotoRegionenAktiv().map((id) => REGIONEN[id]).join(', '))}${erk && erk.verbrannt ? `<br><span class="klein">Verbrennung vor allem an: ${esc(Object.entries(erk.verbrannt).filter(([, a]) => a >= 0.15).sort((a, b) => b[1] - a[1]).map(([id]) => REGIONEN[id]).join(', ') || '–')}</span>` : ''}
+        <br>${zustand.regionenBestaetigt ? '<span class="bestaetigt">Regionen ärztlich bestätigt.</span>' : '<span class="klein">Vorschlag der App – bitte prüfen und bestätigen oder unten ändern.</span> <button type="button" class="btn zweit" data-regionen-ok style="margin-top:6px">Regionen stimmen</button>'}</div>`
+    : erk && !erk.regionen.length && zustand.regionenQuelle !== 'hand'
+      ? `<p class="klein" style="margin:8px 0">Körperregion nicht automatisch erkannt (${esc(erk.grund || 'unklar')}). Bitte unten wählen.</p>`
+      : '';
+  const auswahl = erkannt + `
+    <details class="fv-auswahl" ${v && !(zustand.regionenQuelle === 'auto' && !zustand.regionenBestaetigt) ? '' : 'open'}><summary>Welche Körperregionen zeigt ${dieses}? <span class="klein">(${v ? esc(fotoRegionenText(v)) : 'bitte wählen'})</span></summary>
       <div class="chips" style="margin-top:8px">${regionChips}</div>
       ${sichtZeilen ? `<p class="klein" style="margin:10px 0 4px">Wie viel der Region ist auf dem Foto zu sehen?</p>${sichtZeilen}` : ''}
     </details>`;
@@ -1536,6 +1568,7 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.dataset.fvRegion || t.dataset.fvSicht) { zustand.regionenQuelle = 'hand'; zustand.regionenBestaetigt = true; }
   if (t.dataset.fvRegion) {
     if (!zustand.fotoRegionen) zustand.fotoRegionen = new Set(fotoRegionenAktiv());
     if (t.checked) zustand.fotoRegionen.add(t.dataset.fvRegion); else zustand.fotoRegionen.delete(t.dataset.fvRegion);
@@ -1841,8 +1874,11 @@ function cdssVkof() {
   const f = gesamtVkof();
   const bestaetigt = !f ? '' : f.alleBestaetigt ? (f.anzahl > 1 ? 'Markierung auf allen Fotos ärztlich bestätigt' : 'Markierung ärztlich bestätigt')
     : f.anzahl > 1 ? `Markierung auf ${f.bestaetigtAnzahl} von ${f.fotos.length} Fotos ärztlich bestätigt` : 'Markierung NICHT ärztlich bestätigt';
+  const regionenText = !f || !f.regionenAuto ? '' : f.regionenOffen
+    ? `; Körperregion auf ${f.regionenOffen} Foto(s) automatisch erkannt und NICHT bestätigt`
+    : '; Körperregion automatisch erkannt und bestätigt';
   const haupt = f && f.gefunden ? { wert: f.vkof23, spanne: f.spanne23, foto: true,
-    quelle: `automatisch aus ${f.anzahl > 1 ? f.anzahl + ' Fotos' : 'dem Foto'} errechnet (${gesamtRegionenText(f)}); ${bestaetigt}` } : null;
+    quelle: `automatisch aus ${f.anzahl > 1 ? f.anzahl + ' Fotos' : 'dem Foto'} errechnet (${gesamtRegionenText(f)}); ${bestaetigt}${regionenText}` } : null;
   const g3 = haupt ? Math.min(f.vkof3, haupt.wert) : null;
   const klinikTief = klinikHat('wundgrund', 'nekrotisch') || klinikHat('oberflaeche', 'lederartig') || klinikHat('rekapillarisierung', 'fehlend') || klinikHat('sensibilitaet', 'aufgehoben');
   // Vollschichtige Anteile: im Foto drittgradig markiert oder klinische Zeichen; sonst unklar

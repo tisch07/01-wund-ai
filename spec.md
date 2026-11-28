@@ -296,6 +296,20 @@ Auf Wunsch der Teamleitung (28.11.2026). Vom Medizin-Team zu prüfen.
 - Im Bericht stehen die Gesamt-VKOF mit Beitrag je Foto, danach je Foto: Bild, Markierung, Bildprüfung, Tiefenprofil. Die Bestätigung wird je Foto gezählt („auf 1 von 2 Fotos ärztlich bestätigt“).
 - Débridement-Hinweis „tiefes Profil“: gilt, wenn das Tiefenprofil auf **irgendeinem** Foto tief ist.
 
+## 3n. Körperregion automatisch erkennen (Entwurf)
+
+Auf Wunsch der Teamleitung (28.11.2026): Fotos sollen der Körperregion zugeordnet werden, die VKOF wird daraus addiert, der Clinical Decision Support rechnet mit der Gesamt-VKOF.
+
+- Vortrainiertes Modell **MediaPipe Pose Landmarker (lite)**, Apache-2.0, läuft im Browser (`public/koerper.js`, Dateien in `public/vendor/mediapipe/`), das Foto verlässt das Gerät nicht.
+- Das Modell findet 33 Körperpunkte. Daraus werden Körperteile gebaut (Kopf/Hals, Rumpf, Arme, Hände, Beine, Füße, Gesäß) und jedes Körperpixel der Markierung dem nächsten Körperteil zugeordnet.
+- **Vorschlag:** Regionen mit mindestens 5 % der Körperfläche im Foto, verbrannte Regionen schon ab 20 % der Verbrennung. Eine Region zählt nur, wenn einer ihrer eigenen Punkte (z. B. Knie oder Knöchel beim Bein) sichtbar im Bild liegt.
+- **Vorne / hinten:** aus der Lage von linker und rechter Schulter zur Hüfte (Rumpf vorne bzw. Rücken; Gesäß nur von hinten). Ein gespiegeltes Foto würde vertauscht.
+- **Sichtbarkeit** (eine Seite / rundum) wird nicht erkannt: Standard wie bisher (Rumpf, Rücken, Gesäß, Genital „ganz“, sonst „eine Seite“).
+- Der Vorschlag ersetzt die Regionen aus Schritt 2 für dieses Foto. Er muss **ärztlich bestätigt** („Regionen stimmen“) oder geändert werden. Jede Änderung gilt als ärztlich gewählt. Bericht und Entscheidungsunterstützung nennen, ob erkannte Regionen bestätigt sind.
+- **Keine Körperhaltung erkennbar** (Nahaufnahme, nur Hand oder Fuß): kein Vorschlag, Hinweis „bitte wählen“. Erstes Foto: Regionen aus Schritt 2; weitere Fotos: von Hand wählen.
+- **Messung an den Testbildern (28.11.2026):** 39 Fotos (26 öffentliche, 13 eigene). Nur 2 zeigen genug vom Körper (Oberkörper von vorne, Arm mit Rumpf); beide richtig erkannt (nach Einführung der Regel „eigene Punkte im Bild“; vorher waren bei einem Foto zusätzlich beide Beine falsch vorgeschlagen). Die 37 Nahaufnahmen ergaben richtig keinen Vorschlag. Die Datenbasis ist zu klein für eine Trefferquote.
+- Schwellen (`KOERPER_VORGABEN` in `koerper.js`) sind vorläufig.
+
 ## 4. Was die App nie tut
 - ~~Keine Therapieempfehlung~~ → ersetzt durch Abschnitt 3i (Entwurf, auf Anweisung). Keine Medikamentendosierungen außer den Volumenangaben der Leitlinie.
 - Keine eindeutige Diagnose, keine Ampel für die Verbrennungstiefe
