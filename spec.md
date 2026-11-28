@@ -276,7 +276,7 @@ Optik der App (28.11.2026): Moduswahl als iOS-Umschalter, Karten mit weichem Sch
 
 ## 3k. Vortrainiertes Segmentierungsmodell (SAM) für die Foto-Auswertung
 Auf Anweisung der Teamleitung (27./28.11.2026) zur Qualitätssteigerung. Backup des vorherigen Stands: Git-Markierung `backup-vor-segmentierungsmodell` und Ordner `backup/`.
-- **SlimSAM** (Apache-2.0) läuft im Browser (`public/sam.js`, Dateien in `public/vendor/`), lädt nichts aus dem Internet; das Foto verlässt das Gerät nicht. Rechenzeit etwa 5–10 Sekunden pro Foto.
+- **SlimSAM** (Apache-2.0) läuft im Browser (`public/sam.js`, Dateien in `public/vendor/`), lädt nichts aus dem Internet; das Foto verlässt das Gerät nicht. Rechenzeit etwa 5–10 Sekunden pro Foto. Auf Handys und Tablets (zu wenig Arbeitsspeicher) rechnet dasselbe Modell auf dem Server (`public/api/sam.js`): verkleinertes Bild hin, Bildbeschreibung zurück, nichts gespeichert oder geloggt; etwa 13 Sekunden.
 - SAM beschreibt jede Bildstelle mit 256 Zahlen; je Teilfläche gemittelt, ergänzen sie die 28 bisherigen Farb- und Formmerkmale der Entscheidungswälder (`public/modell-sam.js`). Ohne SAM gilt automatisch `modell.js`.
 - Neu: **Schwelle für Grad 2–3** – eine verbrannte Teilfläche gilt als Grad 2–3, wenn mindestens 30 % der Bäume dafür stimmen (vorher Mehrheit). Grund: Der Grad-2–3-Anteil an der Körperfläche wurde stark unterschätzt.
 - Gemessen mit Kreuzvalidierung nach 7 Bildgruppen, beide Varianten gleich (Werkzeug `public/werkzeug/sam-training.js`), bisher → mit SAM: Körperumriss 69 % → 78 %; Grad 3 erkannt 7 % → 13 %; Anteil verbrannt an der Körperfläche mittlerer Fehler 19,0 → 15,7 Pp; Grad-2–3-Anteil an der Körperfläche Verzerrung −18,2 → −3,6 Pp, mittlerer Fehler 21,8 → 17,9 Pp.

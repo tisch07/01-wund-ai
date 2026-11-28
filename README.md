@@ -65,7 +65,7 @@ Ablauf **vollständig**, Beispiel: Kind, 4 Jahre, Verbrühung an Rumpf und Hand.
 | Bereich | Inhalt |
 |---|---|
 | **VKOF aus dem Foto** | Erkennt Körper und verbrannte Areale im Foto und rechnet über die Tabelle nach **Lund und Browder** in Prozent der Körperoberfläche um. Mehrere Regionen pro Foto, je „eine Seite“ oder „rundum“. Ausgabe mit Spanne. Grad 1 zählt nicht zur VKOF. |
-| **Bildmodell** | Vortrainiertes Segmentierungsmodell **SlimSAM** (Apache-2.0) plus Entscheidungswälder, die an den Markierungen des Teams gelernt wurden. Läuft im Browser. Auf Handys und Tablets ohne SAM (spart Arbeitsspeicher, sonst lädt der Browser die Seite neu). |
+| **Bildmodell** | Vortrainiertes Segmentierungsmodell **SlimSAM** (Apache-2.0) plus Entscheidungswälder, die an den Markierungen des Teams gelernt wurden. Am Laptop läuft alles im Browser. Handys haben für SAM zu wenig Arbeitsspeicher: dort rechnet SAM auf dem Vercel-Server (Funktion `/api/sam`, etwa 13 Sekunden), der Rest wieder auf dem Handy. |
 | **Ärztliche Kontrolle** | Markierung mit Pinsel, Zauberstab oder Polygon korrigieren und bestätigen. Die VKOF rechnet sich sofort neu. |
 | **Entscheidungsunterstützung** | Verbrennungszentrum (mit Kriterien und Zeitpunkt), Intensivstation, Volumentherapie, Débridement / Dusch-Débridement, präklinische Maßnahmen als Checkliste. |
 | **Kinder** | Lund und Browder für das **genaue Alter**, Kinder-Schwellen (Grad 2 ≥ 10 %, Grad 3 ≥ 5 %), Schätzgewicht nach APLS, Flüssigkeit nach Gewicht (präklinisch 10 ml/kg/h, Klinik Holliday-Segar plus 2–4 ml/kg/% VKOF), **kein ABSI**. |
@@ -108,7 +108,9 @@ Pp = Prozentpunkte. Die starke Unterschätzung von Grad 2–3 ist behoben. Am ei
 
 ## Datenschutz und Sicherheit
 
-- Fotos werden **auf dem Gerät** ausgewertet. Sie werden weder hochgeladen noch gespeichert oder geloggt.
+- Am Laptop werden Fotos **auf dem Gerät** ausgewertet und nicht hochgeladen.
+- Auf Handys und Tablets geht ein **verkleinertes Bild** (längere Seite 1024 Pixel) an die Server-Funktion `/api/sam`. Sie rechnet nur im Arbeitsspeicher und gibt die Bildbeschreibung zurück. Das Bild wird **nicht gespeichert und nicht geloggt**.
+- Fotos und Eingaben werden nirgends gespeichert oder geloggt.
 - Keine Namen, keine Kennungen. Alle Eingaben leben nur im Arbeitsspeicher des Browsers.
 - Private Fotos des Teams (`daten/privat/`) und ihre Markierungen liegen **nicht** auf GitHub (`.gitignore`). Der Server zeigt sie nur am eigenen Rechner, nicht im WLAN.
 - Die Online-Version ist für Suchmaschinen gesperrt (`noindex`, `robots.txt`). Das Markier-Werkzeug ist online nicht erreichbar.

@@ -24,7 +24,7 @@
 ## Grundsätze
 
 - **Keine Build-Schritte, keine npm-Pakete.** Die App besteht aus HTML, CSS und JavaScript ohne Framework. Der Server nutzt nur Node.js-Bordmittel.
-- **Foto bleibt auf dem Gerät.** Die Bildauswertung läuft im Browser (WebAssembly). Nichts wird gespeichert oder geloggt.
+- **Foto bleibt am Laptop auf dem Gerät.** Die Bildauswertung läuft im Browser (WebAssembly). Auf Handys geht nur für SAM ein verkleinertes Bild an die Server-Funktion `/api/sam` (siehe unten). Nichts wird gespeichert oder geloggt.
 - **Medizinische Inhalte an einer Stelle.** Alle Schwellen, Texte und Formeln stehen in `VORGABEN` in `public/index.html`, mit Quellenkürzeln. Geändert werden sie nur auf Anweisung des Medizin-Teams ([spec.md](../spec.md)).
 - **Ehrlich messen.** Modellvarianten werden mit derselben Kreuzvalidierung verglichen, immer an Bildern, die das Modell nicht gesehen hat.
 
@@ -59,6 +59,7 @@ flowchart LR
 | `public/sam.js` | ≈ 5 KB | Lädt SlimSAM über transformers.js, liefert Bild-Einbettung und Masken |
 | `public/modell-sam.js` | ≈ 577 KB | Gelernte Wälder mit SAM-Merkmalen |
 | `public/modell.js` | ≈ 690 KB | Gelernte Wälder ohne SAM (Rückfall) |
+| `public/api/sam.js`, `public/api/_sam-kern.js` | klein | Server-Funktion: SAM für Handys (braucht `onnxruntime-web` aus `public/package.json`) |
 | `public/vendor/` | ≈ 29 MB | transformers.js 4.3.2, ONNX Runtime Web, SlimSAM (quantisiert) |
 
 ## Server und Schnittstellen
@@ -71,6 +72,7 @@ flowchart LR
 | `GET /api/status` | alle | `{ ki: true/false }`, ob ein Claude-API-Schlüssel hinterlegt ist |
 | `POST /api/auswertung` | alle | Optional: Tiefenprofil durch Claude (`ANTHROPIC_MODEL`, Standard `claude-sonnet-5-5`) |
 | `POST /api/segmentierung` | alle | Optional: Markierung durch Claude (`ANTHROPIC_MODEL_SEGMENTIERUNG`) |
+| `POST /api/sam` | alle (auch online auf Vercel) | SAM-Einbettung für ein verkleinertes Bild (Handys). Nichts gespeichert oder geloggt |
 | `GET /api/testbilder` | alle; `daten/privat` nur am eigenen Rechner | Bilderliste für das Markier-Werkzeug |
 | `GET /daten/<pfad>` | alle; private Bilder nur am eigenen Rechner | Bilder |
 | `GET /api/markierung?pfad=…` | alle | gespeicherte Markierung eines Bildes |
@@ -105,11 +107,15 @@ Alle Schritte in `analysiereBild()` in `mapping.js`. Das Foto wird zuerst auf h�
 
 Ohne SAM (Modell lädt nicht) gilt automatisch `modell.js` mit den 28 Merkmalen.
 
-**Handys und Tablets rechnen ohne SAM.** SAM braucht beim Rechnen viel Arbeitsspeicher; auf Smartphones hat der Browser die Seite deshalb neu geladen und der Ablauf ging verloren. Seit 28.11.2026 (`samErlaubt()` in `mapping.js`):
-- Auf iPhone, iPad und Android werden `modell-sam.js` und `sam.js` gar nicht geladen; es gilt `modell.js`. Fotos werden dort auf 1200 statt 1600 Pixel verkleinert. Mit `?sam=1` in der Adresse lässt sich SAM zum Testen erzwingen, mit `?sam=0` überall abschalten.
-- **Absturz-Schutz** auf allen Geräten: Vor der SAM-Rechnung wird `burnlens-sam-laeuft` im Sitzungsspeicher gesetzt und danach gelöscht. Steht die Markierung beim nächsten Laden noch da, ist die Seite abgestürzt; für den Rest der Sitzung wird ohne SAM gerechnet. Gespeichert wird nur diese Markierung, kein Foto und keine Eingabe.
-- Unter der Tiefenkarte steht dann „Gerechnet auf dem Handy ohne SAM …“ bzw. „… nach einem Speicherabsturz ohne SAM“.
-- Im Test mit dem Testbild `wunde_06`: VKOF mit SAM 1,3 %, ohne SAM 1,2 %. Laut Kreuzvalidierung ist das Modell ohne SAM beim Körperumriss schwächer (69 statt 78 %).
+**Handys und Tablets: SAM rechnet auf dem Server.** SAM braucht beim Rechnen rund 1,6 GB Arbeitsspeicher (gemessen: WebAssembly-Speicher wächst von 83 MB auf 1641 MB). Grund ist die Aufmerksamkeit über alle 4096 Bildfelder auf einmal. Das schafft der Browser auf dem iPhone nicht: Er lud die Seite neu und der Ablauf ging verloren. Seit 28.11.2026 (`samOrt()` in `mapping.js`):
+- **Laptop:** wie bisher, SAM rechnet im Browser (`sam.js`), das Foto bleibt auf dem Gerät.
+- **iPhone, iPad, Android:** `sam.js` wird nicht geladen. Das Handy verkleinert das Foto auf 1024 Pixel (längere Seite), schickt die rohen RGB-Pixel an `POST /api/sam` und bekommt die Einbettung 256 × 64 × 64 als 16-Bit-Zahlen zurück (2 MB). Die Entscheidungswälder (`modell-sam.js`) und alles Weitere laufen wieder auf dem Handy.
+- **Server-Funktion:** `public/api/sam.js` + `public/api/_sam-kern.js`, ONNX Runtime (`onnxruntime-web`, MIT, einziges npm-Paket, nur für diese Funktion), dasselbe Modell `vision_encoder_quantized.onnx`. Auf Vercel rund 1,8 GB Speicher, 18 s beim ersten Aufruf, danach etwa 13 s. Lokal beantwortet `server.js` dieselbe Adresse (vorher einmal `npm install` im Ordner `public/`).
+- **Gleiches Ergebnis:** Einbettung vom Server und aus dem Browser stimmen zu 99,86 % überein (Korrelation, gleiches Bild).
+- **Datenschutz:** Das Bild wird nur im Arbeitsspeicher verarbeitet, nicht gespeichert, nicht geloggt (`Cache-Control: no-store`).
+- **Adresse zum Testen:** `?sam=server` (Server erzwingen), `?sam=1` (Browser erzwingen), `?sam=0` (ohne SAM).
+- **Absturz-Schutz:** Vor der SAM-Rechnung im Browser wird `burnlens-sam-laeuft` im Sitzungsspeicher gesetzt und danach gelöscht. Steht die Markierung beim nächsten Laden noch da, ist die Seite abgestürzt; für den Rest der Sitzung rechnet SAM auf dem Server. Gespeichert wird nur diese Markierung.
+- **Ohne Internet:** Ist der Server nicht erreichbar, rechnet die App ohne SAM (`modell.js`) und sagt das unter der Tiefenkarte.
 
 ## Von der Markierung zur VKOF
 
