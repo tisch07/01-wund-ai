@@ -74,6 +74,7 @@ Ablauf **vollständig**, Beispiel: Kind, 4 Jahre, Verbrühung an Rumpf und Hand.
 | **Ohne Internet** | Nach dem ersten Öffnen startet und rechnet die App auch offline (Bildanalyse dann ohne Server-SAM). |
 | **Übergabe** | Kurze Übergabe nach ATMIST oben im Bericht: kopieren, teilen, drucken. |
 | **Handschuhe** | Große Knöpfe und Auswahlfelder auf Touch-Geräten; im Schnellmodus sechs Ja/Nein-Fragen statt der Formulare. |
+| **Nächstes Zentrum** | Bei Verlegungsindikation: Bettenvermittlung der Feuerwehr Hamburg zum Anrufen und, über den Standort des Geräts, die 3 nächsten Zentren für Schwerbrandverletzte (Kinder oder Erwachsene) mit Entfernung und Telefonnummer (Liste der DGV). |
 | **Körperregion automatisch** | Zeigt das Foto genug vom Körper, erkennt ein vortrainiertes Modell (MediaPipe Pose, im Browser) die Körperhaltung und schlägt die sichtbaren Regionen vor, mit Ansicht von vorne oder hinten. Ärztlich bestätigen oder ändern. Bei Nahaufnahmen gibt es keinen Vorschlag. |
 | **Ärztliche Kontrolle** | Markierung mit Pinsel, Zauberstab oder Polygon korrigieren und bestätigen. Die VKOF rechnet sich sofort neu. |
 | **Entscheidungsunterstützung** | Verbrennungszentrum (mit Kriterien und Zeitpunkt), Intensivstation, Volumentherapie, Débridement / Dusch-Débridement, präklinische Maßnahmen als Checkliste. |
@@ -120,6 +121,7 @@ Pp = Prozentpunkte. Die starke Unterschätzung von Grad 2–3 ist behoben. Am ei
 - Am Laptop werden Fotos **auf dem Gerät** ausgewertet und nicht hochgeladen.
 - Auf Handys und Tablets geht ein **verkleinertes Bild** (längere Seite 1024 Pixel) an die Server-Funktion `/api/sam`. Sie rechnet nur im Arbeitsspeicher und gibt die Bildbeschreibung zurück. Das Bild wird **nicht gespeichert und nicht geloggt**.
 - Fotos und Eingaben werden nirgends gespeichert oder geloggt.
+- Der Standort (für das nächste Zentrum) wird nur nach Erlaubnis bestimmt, bleibt auf dem Gerät und wird weder gespeichert noch gesendet.
 - Keine Namen, keine Kennungen. Alle Eingaben leben nur im Arbeitsspeicher des Browsers.
 - Private Fotos des Teams (`daten/privat/`) und ihre Markierungen liegen **nicht** auf GitHub (`.gitignore`). Der Server zeigt sie nur am eigenen Rechner, nicht im WLAN.
 - Die Online-Version ist für Suchmaschinen gesperrt (`noindex`, `robots.txt`). Das Markier-Werkzeug ist online nicht erreichbar.

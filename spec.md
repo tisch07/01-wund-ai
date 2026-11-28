@@ -352,6 +352,22 @@ Auf Wunsch der Teamleitung (28.11.2026). Vom Medizin-Team zu prüfen.
 - Auf Touch-Geräten: Knöpfe mindestens 54 px hoch (Navigation 58 px), Auswahlfelder 50 px, größere Schrift, größere Häkchen.
 - Körperschema auf schmalen Bildschirmen groß, Vorder-/Rückseite zum Wischen.
 
+## 3t. Nächstes Zentrum für Schwerbrandverletzte (Entwurf)
+
+Auf Wunsch der Teamleitung (28.11.2026).
+
+- Erscheint im Bericht in der Kachel „Verbrennungszentrum“, wenn die Verlegung **indiziert** ist oder als **Grenzfall** geprüft werden soll.
+- Immer oben: **Zentrale Anlaufstelle für die Vermittlung von Betten für Schwerbrandverletzte (Feuerwehr Hamburg), 040 42851-4950**, als Knopf zum direkten Anrufen. Nummer laut Startseite und Zentrenliste der DGV.
+- Knopf „Nächstes Zentrum über meinen Standort finden“: Standort des Geräts (nach Erlaubnis). Er bleibt im Arbeitsspeicher und wird nicht gespeichert oder gesendet. Bei „Neue Erfassung“ wird er vergessen.
+- Gezeigt werden die **3 nächsten Zentren mit Betten für die Altersgruppe** (Kinder unter 16 Jahren: Kinder-Betten; sonst und bei fehlendem Alter: Erwachsenen-Betten). Dazu Entfernung (**Luftlinie, keine Fahrzeit**), Adresse, Bettenzahl und die Telefonnummer als Knopf. Das nächste Zentrum erscheint auch in der kurzen Übergabe.
+- **Daten:** `public/zentren.js`, 38 Einträge aus der Liste der Deutschen Gesellschaft für Verbrennungsmedizin (DGV), https://www.verbrennungsmedizin.de/brandverletztenzentren, abgerufen 28.11.2026. Koordinaten der Adressen über OpenStreetMap (Nominatim).
+- **Grenzen (bitte prüfen):**
+  - Die DGV-Seite heißt „Einige Brandverletztenzentren in Deutschland“ und ist vielleicht nicht vollständig.
+  - Die Telefonnummer ist die **allgemeine Nummer des Zentrums** laut DGV. Eine eigene Nummer der Notaufnahme oder des Schockraums ist dort nicht gelistet. Für die Ankündigung sollten das Team bzw. die Zentren die richtige Nummer bestätigen.
+  - Ausnahmen laut DGV: München Bogenhausen mit Dienstarzt-Nummer (Stützpunkt 089 9270-6250), Mannheim (Kinder) nur mit Terminnummer, Koblenz zurzeit 0 Betten (wird deshalb nicht vorgeschlagen).
+  - Freie Betten kennt die App nicht, deshalb vor dem Transport anmelden bzw. die Bettenvermittlung anrufen.
+  - Ältere Quellen nennen für die Feuerwehr Hamburg 040 42851-3998. Die DGV-Seite nennt aktuell -4950.
+
 ## 4. Was die App nie tut
 - ~~Keine Therapieempfehlung~~ → ersetzt durch Abschnitt 3i (Entwurf, auf Anweisung). Keine Medikamentendosierungen außer den Volumenangaben der Leitlinie.
 - Keine eindeutige Diagnose, keine Ampel für die Verbrennungstiefe

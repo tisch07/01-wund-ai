@@ -301,6 +301,13 @@
   .sf-zeile > span { flex: 1 1 auto; }
   .sf-zeile .chips { flex: none; flex-wrap: nowrap; }
   .sf-zeile .chips span { min-width: 58px; text-align: center; }
+  /* Nächste Zentren für Schwerbrandverletzte */
+  .zentren { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rand); }
+  .zentrum-tel { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 6px 14px; margin: 4px 0; border: 1px solid var(--akzent); border-radius: 10px;
+    font-weight: 700; font-size: 1.05rem; color: var(--akzent); background: #fff; text-decoration: none; }
+  .zentrum-tel.haupt { background: var(--akzent); color: #fff; }
+  .zentren-liste { padding-left: 20px; margin: 6px 0; }
+  .zentren-liste li { margin-bottom: 10px; }
   /* Kurze Übergabe */
   .uebergabe { border: 2px solid var(--akzent); border-radius: 10px; padding: 12px; margin: 0 0 16px; }
   .uebergabe h3 { margin-top: 0; }
@@ -522,6 +529,7 @@
 
 <script src="mapping.js"></script>
 <script src="modell.js"></script>
+<script src="zentren.js"></script>
 <!-- Modell mit Merkmalen aus dem vortrainierten Segmentierungsmodell SlimSAM (Rückfall: modell.js).
      Am Laptop rechnet SAM im Browser (sam.js), auf Handys auf dem Server (/api/sam, siehe mapping.js). -->
 <script>
@@ -2279,7 +2287,8 @@ function cdssHTML(c) {
           (z.ja.length ? '<strong>Erfüllte Kriterien:</strong>' + liste(z.ja) : '')
           + (z.pruefen.length ? '<strong>Prüfen:</strong>' + liste(z.pruefen) : '')
           + (z.zeit.length ? '<strong>Wann und wie:</strong>' + liste(z.zeit) : '')
-          + (z.offen.length ? `<p class="klein nur-voll">Noch offen bzw. unklar: ${esc(z.offen.join(', '))}</p>` : ''))}
+          + (z.offen.length ? `<p class="klein nur-voll">Noch offen bzw. unklar: ${esc(z.offen.join(', '))}</p>` : '')
+          + (z.status === 'ja' || z.status === 'pruefen' ? zentrenNaeheHTML(c.kind) : ''))}
         ${kachel(c.its.status, 'Intensivstation', c.its.titel,
           liste(c.its.gruende) + '<p class="klein nur-voll">Schwellen für die Intensivstation sind PLATZHALTER (keine Leitlinienzahl gefunden).</p>')}
         ${kachel(c.vol.status, 'Volumentherapie', c.vol.titel,
@@ -2331,6 +2340,56 @@ function alleFotosBerichtHTML() {
   try { for (const i of indizes) { zustand.aktiv = i; h += fotoBerichtHTML(mehr); } } finally { zustand.aktiv = vorher; }
   return h;
 }
+/* ---------- Nächste Zentren für Schwerbrandverletzte (zentren.js, Quelle DGV, ENTWURF) ----------
+   Erscheint im Bericht, wenn eine Verlegung ins Zentrum indiziert oder zu prüfen ist.
+   Der Standort kommt vom Gerät (GPS/WLAN, nach Erlaubnis), bleibt im Arbeitsspeicher und wird nie gespeichert
+   oder gesendet. Entfernung = Luftlinie, keine Fahrzeit. Freie Betten kennt die App nicht. */
+let STANDORT = null, STANDORT_FEHLER = '', STANDORT_LAEUFT = false;
+function entfernungKm(a, b) {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+const telLink = (t) => 'tel:' + String(t).replace(/[^\d+]/g, '');
+function naechsteZentren(kind, anzahl = 3) {
+  if (!STANDORT || !window.ZENTREN) return [];
+  return ZENTREN.liste.filter((z) => (kind ? z.kinder > 0 : z.erwachsene > 0) && z.lat != null)
+    .map((z) => ({ ...z, km: entfernungKm(STANDORT, z) })).sort((a, b) => a.km - b.km).slice(0, anzahl);
+}
+function zentrenNaeheHTML(kind) {
+  if (!window.ZENTREN) return '';
+  const V = ZENTREN.vermittlung, fuer = kind ? 'Kinder' : 'Erwachsene';
+  let h = `<div class="zentren"><strong>Zentrum finden und anmelden</strong>
+    <div><a class="zentrum-tel haupt" href="${telLink(V.tel)}">Bettenvermittlung anrufen: ${esc(V.tel)}</a></div>
+    <p class="klein" style="margin:0 0 8px">${esc(V.name)}, ${esc(V.hinweis)}.</p>`;
+  if (STANDORT) {
+    const n = naechsteZentren(kind);
+    h += `<p class="klein" style="margin:0">Nächste Zentren mit Betten für ${fuer}${zahl(zustand.patient.alter) == null ? ' (Alter fehlt: als Erwachsene gesucht)' : ''}, Luftlinie vom aktuellen Standort, keine Fahrzeit:</p>
+      <ol class="zentren-liste">${n.map((z) => `<li><strong>${esc(z.name)}</strong> · etwa ${Math.round(z.km)} km
+        <br><span class="klein">${esc(z.adresse)} · ${kind ? z.kinder + ' Kinder-Betten' : z.erwachsene + ' Erwachsenen-Betten'}${z.hinweis ? ' · ' + esc(z.hinweis) : ''}</span>
+        <br><a class="zentrum-tel" href="${telLink(z.tel)}">Anrufen: ${esc(z.tel)}</a></li>`).join('')}</ol>
+      <button type="button" class="btn zweit nur-bildschirm" data-standort>Standort neu bestimmen</button>`;
+  } else {
+    h += `<button type="button" class="btn zweit nur-bildschirm" data-standort ${STANDORT_LAEUFT ? 'disabled' : ''}>${STANDORT_LAEUFT ? 'Standort wird bestimmt …' : 'Nächstes Zentrum über meinen Standort finden'}</button>
+      ${STANDORT_FEHLER ? `<p class="meldung" style="margin:8px 0 0">${esc(STANDORT_FEHLER)} Bitte die Bettenvermittlung anrufen.</p>` : ''}
+      <p class="klein" style="margin:6px 0 0">Der Standort bleibt auf dem Gerät und wird nicht gespeichert oder gesendet.</p>`;
+  }
+  return h + `<p class="klein" style="margin:8px 0 0">Telefonnummern: allgemeine Nummer des Zentrums laut Liste der Deutschen Gesellschaft für Verbrennungsmedizin (Stand ${esc(ZENTREN.stand)}). ENTWURF, vor Einsatz prüfen. Freie Betten sind nicht bekannt: vor dem Transport anmelden.</p></div>`;
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-standort]')) return;
+  if (!navigator.geolocation) { STANDORT_FEHLER = 'Dieses Gerät kann den Standort nicht bestimmen.'; zeigeBericht(); return; }
+  STANDORT_LAEUFT = true; STANDORT_FEHLER = ''; zeigeBericht();
+  navigator.geolocation.getCurrentPosition(
+    (p) => { STANDORT = { lat: p.coords.latitude, lon: p.coords.longitude }; STANDORT_LAEUFT = false; if (zustand.screen === 6) zeigeBericht(); },
+    (err) => {
+      STANDORT_LAEUFT = false;
+      STANDORT_FEHLER = err && err.code === 1 ? 'Standort nicht erlaubt (in den Einstellungen des Browsers freigeben).' : 'Standort konnte nicht bestimmt werden.';
+      if (zustand.screen === 6) zeigeBericht();
+    },
+    { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+});
+
 /* ---------- Kurze Übergabe (ATMIST) ----------
    Age, Time, Mechanism, Injuries, Signs, Treatment. Nur Text, ohne Foto. Wird nicht gespeichert. */
 function uebergabeText() {
@@ -2350,6 +2409,8 @@ function uebergabeText() {
     `S: Atemweg/Atmung/Kreislauf/Bewusstsein gestört: ${ja(r.instabil)}`,
     `T: ${c.zentrum.titel}. ${c.vol.titel}.`,
   ];
+  const nz = (c.zentrum.status === 'ja' || c.zentrum.status === 'pruefen') ? naechsteZentren(c.kind, 1)[0] : null;
+  if (nz) zeilen.push(`Nächstes Zentrum: ${nz.name}, ca. ${Math.round(nz.km)} km Luftlinie, Tel. ${nz.tel}`);
   const offen = [];
   if (d.foto && !d.foto.alleBestaetigt) offen.push('Markierung nicht ärztlich bestätigt');
   if (d.foto && d.foto.regionenOffen) offen.push('erkannte Regionen nicht bestätigt');
@@ -2435,6 +2496,7 @@ $('btn-neustart').addEventListener('click', () => {
   $('alter').value = ''; $('unfallzeit').value = ''; $('gewicht').value = ''; zeigeSeitUnfall();
   document.querySelectorAll('#risiko-felder input').forEach((i) => { i.checked = false; });
   zeigeSchnellfragen(); zeigeKontrolle(); $('kontrolle').open = false;
+  STANDORT = null; STANDORT_FEHLER = '';
   document.querySelectorAll('#geschlecht input').forEach((i) => { i.checked = false; });
   $('klinik-form').reset(); zeigeKlinik();
   $('datei').value = ''; $('foto-meldung').classList.add('versteckt'); fotoGewechselt();

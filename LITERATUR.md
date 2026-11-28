@@ -92,6 +92,8 @@ Recherche vom 27.11.2026. Die Leitlinien-PDFs konnten nicht im Volltext gelesen 
 6. VKOF: Lund-Browder-Werte gegen AWMF-Leitlinien 044-001 und 006-128 prüfen; entscheiden, ob die Handflächenregel mit 1 % oder 0,8 % rechnen soll.
 
 ## Quellenverzeichnis
+
+- Deutsche Gesellschaft für Verbrennungsmedizin (DGV): Brandverletztenzentren (Übersicht nach Stadt, mit Telefon und Bettenzahl). https://www.verbrennungsmedizin.de/brandverletztenzentren (abgerufen 28.11.2026). Grundlage für `public/zentren.js`, Telefon der Zentralen Anlaufstelle (Feuerwehr Hamburg) 040/42851-4950 laut https://www.verbrennungsmedizin.de.
 - NHS North Bristol, Burns Assessment: https://www.nbt.nhs.uk/sites/default/files/attachments/Burns%20Assessment.pdf
 - ACI NSW, Recognising burn depths: https://aci.health.nsw.gov.au/__data/assets/pdf_file/0005/959027/ACI-CCBC-Recognising-burn-depths-poster.pdf
 - LHSC, Burn classification: https://www.lhsc.on.ca/critical-care-trauma-centre/edubrief-burn-classification

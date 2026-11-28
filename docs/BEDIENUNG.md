@@ -132,6 +132,10 @@ Darunter erscheinen:
 
 **Kurze Übergabe:** Oben im Bericht steht die Übergabe nach ATMIST (Alter, Zeit, Mechanismus, Verletzungen, Zeichen, Therapie). **Kopieren**, **Teilen** (nur Text an eine App deiner Wahl) oder **Drucken / PDF**.
 
+**Nächstes Zentrum:** Ist eine Verlegung ins Zentrum indiziert oder zu prüfen, stehen im Bericht in der Kachel „Verbrennungszentrum“:
+- oben der Knopf **„Bettenvermittlung anrufen: 040 42851-4950“** (Feuerwehr Hamburg, vermittelt freie Betten bundesweit);
+- **„Nächstes Zentrum über meinen Standort finden“**: Das Handy fragt einmal nach der Standort-Erlaubnis. Danach erscheinen die 3 nächsten Zentren für Kinder bzw. Erwachsene mit Entfernung (Luftlinie), Adresse und **Anrufen**-Knopf. Das nächste Zentrum steht auch in der kurzen Übergabe.
+
 ## Schritt 4 · Klinik
 
 <img src="bilder/07-klinik-mehrfachauswahl.jpg" width="220" align="right" alt="Klinische Befundmatrix">

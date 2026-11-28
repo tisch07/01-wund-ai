@@ -7,11 +7,11 @@
 //
 // Strategie: Datei sofort aus dem Speicher liefern und im Hintergrund aus dem Netz erneuern
 // („stale-while-revalidate“). Neue Versionen sind damit ab dem nächsten Öffnen aktiv.
-const CACHE = 'burnlens-v1';
+const CACHE = 'burnlens-v2';
 
 // Beim ersten Öffnen sofort gespeichert (alles, was auf dem Handy für den ganzen Ablauf nötig ist, ca. 23 MB)
 const SOFORT = [
-  'index.html', 'iphone.html', 'mapping.js', 'modell.js', 'modell-sam.js', 'koerper.js',
+  'index.html', 'iphone.html', 'mapping.js', 'modell.js', 'modell-sam.js', 'koerper.js', 'zentren.js',
   'logo.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'qr-wund-ai.svg',
   'vendor/mediapipe/vision_bundle.mjs', 'vendor/mediapipe/wasm/vision_wasm_internal.js',
   'vendor/mediapipe/wasm/vision_wasm_internal.wasm', 'vendor/mediapipe/pose_landmarker_lite.task',
