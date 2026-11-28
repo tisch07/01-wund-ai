@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wund-AI auf dem iPhone</title>
+<style>
+  :root { --akzent: #0b5cad; --dunkel: #083f78; --text: #13233a; --leise: #4f6079; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    color: var(--text); background: radial-gradient(1200px 700px at 50% -10%, #dfeaf7 0%, #eef3f9 45%, #e6ecf3 100%);
+  }
+  header { text-align: center; padding: 28px 16px 8px; }
+  header h1 { margin: 0; font-size: 1.9rem; color: var(--dunkel); letter-spacing: -0.01em; }
+  header p { margin: 6px auto 0; max-width: 760px; color: var(--leise); }
+  .hinweis { display: inline-block; margin-top: 10px; background: #fff4d6; color: #5a4300; border: 1px solid #e8d38f; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 0.9rem; }
+  .buehne { display: flex; justify-content: center; align-items: flex-start; gap: 48px; flex-wrap: wrap; padding: 18px 16px 40px; }
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
+  figcaption { margin-top: 14px; text-align: center; }
+  figcaption strong { display: block; font-size: 1.05rem; }
+  figcaption span { color: var(--leise); font-size: 0.9rem; }
+
+  /* iPhone (393 × 852 Punkte, wie iPhone 15/16) */
+  .halter { width: calc(417px * var(--s)); height: calc(876px * var(--s)); }
+  .iphone {
+    --s: 1; position: relative; width: 417px; height: 876px; transform: scale(var(--s)); transform-origin: top left;
+    border-radius: 68px; padding: 12px; background: #1b1d21;
+    box-shadow: 0 0 0 2px #3a3d43, 0 0 0 5px #0d0e10, 0 30px 60px rgba(8, 30, 60, 0.35), inset 0 0 2px rgba(255,255,255,0.25);
+  }
+  .iphone::before, .iphone::after { content: ""; position: absolute; background: #2a2d32; border-radius: 3px; }
+  .iphone::before { left: -6px; top: 170px; width: 4px; height: 62px; box-shadow: 0 86px 0 #2a2d32; } /* Lautstärke */
+  .iphone::after { right: -6px; top: 220px; width: 4px; height: 96px; } /* Seitentaste */
+  .bildschirm { position: relative; width: 393px; height: 852px; border-radius: 56px; overflow: hidden; background: #fff; }
+  .statusleiste {
+    position: absolute; inset: 0 0 auto 0; height: 54px; z-index: 3; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 34px 0 46px; font-weight: 600; font-size: 16px; background: #fff4d6; color: #000;
+  }
+  .insel { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 4; }
+  .symbole { display: flex; gap: 6px; align-items: center; }
+  .symbole svg { display: block; }
+  iframe { position: absolute; top: 54px; left: 0; width: 393px; height: 798px; border: 0; background: #f5f8fc; }
+  .homeleiste { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: rgba(0,0,0,0.85); z-index: 5; pointer-events: none; }
+
+  .punkte { max-width: 980px; margin: 0 auto; padding: 0 16px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .punkt { background: #fff; border: 1px solid #d3deeb; border-radius: 14px; padding: 14px 16px; }
+  .punkt strong { color: var(--dunkel); display: block; margin-bottom: 4px; }
+  .punkt span { color: var(--leise); font-size: 0.92rem; }
+  footer { text-align: center; color: var(--leise); font-size: 0.85rem; padding: 0 16px 28px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wund-AI</h1>
+  <p>Verbrennungen am Unfallort einschätzen: verbrannte Körperoberfläche automatisch aus dem Foto, Empfehlungen nach AWMF-Leitlinie. Beide iPhones sind bedienbar.</p>
+  <span class="hinweis">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</span>
+</header>
+
+<main class="buehne">
+  <figure>
+    <div class="halter"><div class="iphone">
+      <div class="bildschirm">
+        <div class="statusleiste"><span class="uhr">9:41</span><span class="symbole" aria-hidden="true">
+          <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2C13.4 1.5 10.8.4 8 .4S2.6 1.5.6 3.5l1.2 1.2C3.4 3.1 5.6 2.2 8 2.2zm0 3.6c1.4 0 2.7.5 3.7 1.5l1.2-1.2C11.6 4.8 9.9 4.1 8 4.1s-3.6.7-4.9 2l1.2 1.2c1-1 2.3-1.5 3.7-1.5zM8 9.4l2-2c-.5-.5-1.2-.8-2-.8s-1.5.3-2 .8l2 2z"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="20" height="9" rx="2"/><rect x="24.5" y="4" width="2" height="5" rx="1" opacity="0.4"/></svg>
+        </span></div>
+        <div class="insel"></div>
+        <iframe src="/" title="Wund-AI vollständige Erfassung"></iframe>
+        <div class="homeleiste"></div>
+      </div>
+    </div></div>
+    <figcaption><strong>Vollständige Erfassung</strong><span>Unfallhergang, Risikofaktoren, Klinik, Tiefenprofil</span></figcaption>
+  </figure>
+
+  <figure>
+    <div class="halter"><div class="iphone">
+      <div class="bildschirm">
+        <div class="statusleiste"><span class="uhr">9:41</span><span class="symbole" aria-hidden="true">
+          <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2C13.4 1.5 10.8.4 8 .4S2.6 1.5.6 3.5l1.2 1.2C3.4 3.1 5.6 2.2 8 2.2zm0 3.6c1.4 0 2.7.5 3.7 1.5l1.2-1.2C11.6 4.8 9.9 4.1 8 4.1s-3.6.7-4.9 2l1.2 1.2c1-1 2.3-1.5 3.7-1.5zM8 9.4l2-2c-.5-.5-1.2-.8-2-.8s-1.5.3-2 .8l2 2z"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="20" height="9" rx="2"/><rect x="24.5" y="4" width="2" height="5" rx="1" opacity="0.4"/></svg>
+        </span></div>
+        <div class="insel"></div>
+        <iframe src="/?schnell=1" title="Wund-AI Schnellmodus"></iframe>
+        <div class="homeleiste"></div>
+      </div>
+    </div></div>
+    <figcaption><strong>⚡ Schnellmodus</strong><span>Alter → Region → Foto → Bericht</span></figcaption>
+  </figure>
+</main>
+
+<section class="punkte">
+  <div class="punkt"><strong>VKOF automatisch</strong><span>Aus dem Foto, mit vortrainiertem Segmentierungsmodell (SAM) auf dem Gerät; Fotos verlassen das Gerät nicht.</span></div>
+  <div class="punkt"><strong>Entscheidungsunterstützung</strong><span>Verbrennungszentrum, Intensivstation, Volumen, Débridement, präklinische Maßnahmen (Entwurf nach AWMF 044-001 / 006-128).</span></div>
+  <div class="punkt"><strong>Kinder</strong><span>Lund und Browder nach genauem Alter, Schätzgewicht, Flüssigkeit nach Gewicht, kein ABSI.</span></div>
+  <div class="punkt"><strong>Ärztliche Kontrolle</strong><span>Markierung im Foto prüfen, korrigieren und bestätigen – die VKOF rechnet sich neu.</span></div>
+</section>
+<footer>Wund-AI · AKKI Hackathon 2026 · Prototyp</footer>
+
+<script>
+  // iPhones an die Fensterhöhe anpassen (immer ganz sichtbar)
+  function skalieren() {
+    const oben = document.querySelector('.buehne').offsetTop + 70; // Überschrift + Bildunterschrift
+    const verfuegbar = Math.max(320, window.innerHeight - oben);
+    const breit = window.innerWidth < 900 ? (window.innerWidth - 32) / 417 : 1;
+    const s = Math.min(1, verfuegbar / 876, breit);
+    document.querySelectorAll('.iphone, .halter').forEach((e) => e.style.setProperty('--s', s.toFixed(3)));
+  }
+  skalieren(); addEventListener('resize', skalieren);
+  // Echte Uhrzeit in der Statusleiste
+  const uhr = () => document.querySelectorAll('.uhr').forEach((u) => { u.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); });
+  uhr(); setInterval(uhr, 20000);
+</script>
+</body>
+</html>

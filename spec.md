@@ -185,7 +185,8 @@ Eingesetzt ist die Mischung (`public/modell.js`). Die Verbesserung ist klein. Ei
 
 1. **Keine manuelle Schätzung** (Lund-und-Browder-Prozente je Region, Handflächenregel und Grad-3-Feld wurden am 27.11.2026 auf Anweisung der Teamleitung entfernt). Die VKOF wird ausschließlich aus der Bildauswertung errechnet (Abschnitte 3g und 3i).
 2. Die Tabelle nach Lund und Browder (altersabhängig, Alter aus Screen 1; ohne Alter Erwachsene) liefert nur den Anteil der im Foto gezeigten Regionen an der Körperoberfläche.
-3. Wortgetreu immer dabei: „Grad 1 (nur Rötung) zählt nicht zur VKOF.“ und „Schätzung, keine Messung: Die Ausdehnung wird in den ersten Tagen häufig überschätzt.“
+3. **Kinder (Anweisung der Teamleitung 28.11.2026, ENTWURF):** Grundlage AWMF 006-128 (Lund und Browder oder Handflächenregel) und Studienlage (Lund und Browder ist bei Kindern am genauesten; die Neunerregel für Erwachsene bildet kindliche Proportionen nicht ab; Handfläche mit Fingern gemessen 0,94 % ≈ 1 %; Fläche wird bei Kindern initial häufig überschätzt). Die Tabelle gibt Werte für 0, 1, 5, 10, 15 Jahre und Erwachsene; die App mittelt **nach dem genauen Alter linear** zwischen den Spalten (Erwachsenenwerte ab 18 Jahren). Beispiel Kopf mit Hals: 1 Jahr 19 %, 4 Jahre 16 %, 5 Jahre 15 %. Der Bericht zeigt bei Kindern drei Hinweise (`VORGABEN.vkof.kinderHinweise`). Der **ABSI wird bei Kindern nicht berechnet** (für Erwachsene entwickelt, für Kinder nicht validiert) und fließt nicht in die Intensivstation-Einschätzung ein.
+4. Wortgetreu immer dabei: „Grad 1 (nur Rötung) zählt nicht zur VKOF.“ und „Schätzung, keine Messung: Die Ausdehnung wird in den ersten Tagen häufig überschätzt.“
 
 **Offen für das Medizin-Team:** Werte der Tabelle prüfen.
 
@@ -267,6 +268,10 @@ Neue Eingaben: Schritt 1 Gewicht, Mechanismus, Inhalationstrauma, zirkulär, gro
 
 ## 3j. Schnellmodus
 In Schritt 1 wählbar. Erfasst werden nur Alter, Körperregion(en) und Foto; danach direkt der Bericht (Schritte Klinik und Tiefenprofil entfallen, das Profil kommt dann ohne KI aus der Foto-Auswertung). „Zum Bericht“ erst, wenn das Foto ausgewertet ist. Der Bericht trägt den Hinweis, dass Unfallhergang, Risikofaktoren und klinische Befunde fehlen und die Empfehlungen unvollständig sind. Kinder: Schätzgewicht aus dem Alter.
+**Weniger Text im Schnellmodus:** Erklärungen sind durch Einzeiler ersetzt; ausgeblendet werden Foto-Anleitung, Legende und Rechenweg der VKOF, Platzhalter-Hinweise in den Empfehlungskacheln, ABSI, Patientendaten und Fotoauswertung im Bericht. Sichtbar bleiben: VKOF groß, die vier Empfehlungskacheln, präklinische Maßnahmen, Kinder-Hinweise, Prototyp-Hinweis. Direktaufruf: `http://localhost:3000/?schnell=1`.
+
+## 3l. Bedienung auf dem iPhone und Präsentation
+Die App ist für Handys ausgelegt: Schrittleiste ohne Seitwärts-Scrollen, Eingaben mit 16 px (kein automatisches Zoomen auf iOS), Knöpfe mindestens 44 px hoch, Kamerakerbe und Home-Leiste werden freigehalten (`viewport-fit=cover`, `safe-area-inset`), als Web-App zum Home-Bildschirm hinzufügbar (Titel „Wund-AI“). Präsentationsseite mit zwei bedienbaren iPhone-Mockups (vollständig und Schnellmodus): `http://localhost:3000/iphone.html`.
 
 ## 3k. Vortrainiertes Segmentierungsmodell (SAM) für die Foto-Auswertung
 Auf Anweisung der Teamleitung (27./28.11.2026) zur Qualitätssteigerung. Backup des vorherigen Stands: Git-Markierung `backup-vor-segmentierungsmodell` und Ordner `backup/`.

@@ -2,7 +2,12 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5cad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wund-AI">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Wund-AI · Prototyp</title>
 <style>
   :root {
@@ -88,7 +93,13 @@
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
     background: rgba(255,255,255,0.97); border-top: 1px solid var(--rand);
   }
-  .navleiste .innen { max-width: 900px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 10px; align-items: center; }
+  .navleiste .innen { max-width: 900px; margin: 0 auto; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
+  /* iPhone: Kamerakerbe/Dynamic Island und Home-Leiste freihalten, kein Text-Zoom, kein Seitwärts-Scrollen */
+  .prototyp-hinweis { padding-top: calc(10px + env(safe-area-inset-top)); }
+  html { -webkit-text-size-adjust: 100%; }
+  body { overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+  input, select, textarea, button { font-size: 16px; }
+  img, canvas, svg { max-width: 100%; }
   .navleiste .btn { flex: 1 1 0; }
   .navleiste .grund { flex: 2 1 0; font-size: 0.85rem; color: var(--leise); text-align: center; }
 
@@ -197,6 +208,7 @@
   .fv-zeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
   .fv-zeile > span:first-child { min-width: 120px; font-weight: 600; }
   body.schnell .nur-voll { display: none !important; }
+  body:not(.schnell) .nur-schnell { display: none !important; }
   .modus-karte { border-color: var(--akzent); }
   .abschnitt-foto { border-top: 1px solid var(--rand); padding-top: 14px; margin-top: 22px; }
 
@@ -226,6 +238,14 @@
   @media print { .cdss-kachel { break-inside: avoid; } .vkof-gross { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 
   @media (max-width: 600px) {
+    /* Handy: Schrittleiste passt ohne Seitwärts-Scrollen, keine Scrollbalken */
+    .schritte { overflow: visible; gap: 4px; }
+    .schritte li { min-width: 0; }
+    .schritte .titel { font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html { scrollbar-width: none; }
+    ::-webkit-scrollbar { display: none; }
+    header.kopf { padding-top: 12px; }
+    .karte { padding: 14px; border-radius: 14px; }
     .skala { grid-template-columns: 58px 24px 1fr; gap: 0 8px; }
     .zeile { grid-template-columns: 1fr; gap: 4px; }
     .koerper { gap: 4px; }
@@ -267,7 +287,8 @@
     </div>
     <div class="karte">
       <h2 id="t1">1 · Patientenassessment</h2>
-      <p class="erklaerung">Kurze Angaben zur Person. Keinen Namen und keine Kennung eingeben. Alle Felder sind freiwillig.</p>
+      <p class="erklaerung nur-schnell">Nur das Alter angeben (wichtig für Kinder).</p>
+      <p class="erklaerung nur-voll">Kurze Angaben zur Person. Keinen Namen und keine Kennung eingeben. Alle Felder sind freiwillig.</p>
       <div class="feld">
         <label for="alter">Alter (Jahre)</label>
         <input id="alter" type="number" min="0" max="120" inputmode="numeric" placeholder="z. B. 34">
@@ -301,7 +322,8 @@
   <section class="screen" id="screen-2" aria-labelledby="t2">
     <div class="karte">
       <h2 id="t2">2 · Body Mapping</h2>
-      <p class="erklaerung">Körperregion(en) antippen, die das Foto zeigt. Mehrfachauswahl möglich. Daraus und aus der Bildauswertung errechnet die App die verbrannte Körperoberfläche (VKOF) automatisch (Tabelle nach Lund und Browder, altersabhängig).</p>
+      <p class="erklaerung nur-schnell">Regionen antippen, die das Foto zeigt.</p>
+      <p class="erklaerung nur-voll">Körperregion(en) antippen, die das Foto zeigt. Mehrfachauswahl möglich. Daraus und aus der Bildauswertung errechnet die App die verbrannte Körperoberfläche (VKOF) automatisch (Tabelle nach Lund und Browder, altersabhängig).</p>
       <div class="koerper" id="koerper"></div>
       <div class="info" id="regionen-liste" style="margin-top:14px" aria-live="polite"></div>
     </div>
@@ -311,8 +333,9 @@
   <section class="screen" id="screen-3" aria-labelledby="t3">
     <div class="karte">
       <h2 id="t3">3 · Image Acquisition</h2>
-      <p class="erklaerung">Standardisiertes Foto der Wunde. Nur Testbilder verwenden. Das Bild wird nicht gespeichert.</p>
-      <div class="info">
+      <p class="erklaerung nur-schnell">Ganze Wunde, senkrecht von oben, gutes Licht.</p>
+      <p class="erklaerung nur-voll">Standardisiertes Foto der Wunde. Nur Testbilder verwenden. Das Bild wird nicht gespeichert.</p>
+      <div class="info nur-voll">
         <strong>So gelingt das Foto</strong>
         <ul class="anleitung">
           <li>Kamera möglichst senkrecht über der Wunde halten</li>
@@ -489,6 +512,16 @@ const VORGABEN = {
       hals: 2, rumpfVorne: 13, ruecken: 13, gesaess: 5, genital: 1,
       oberarm: 4, unterarm: 3, hand: 2.5, fuss: 3.5, // je Seite
     },
+    // Alter (Jahre) der Tabellenspalten; dazwischen wird gemittelt. Erwachsenenwerte ab 18 Jahren.
+    lundBrowderAlter: [0, 1, 5, 10, 15, 18],
+    // Kinder (AWMF 006-128; Studien, LITERATUR.md Abschnitt 5/7): Lund und Browder ist die genaueste Methode,
+    // die Neunerregel für Erwachsene bildet kindliche Proportionen nicht ab. Handfläche mit Fingern ≈ 1 %
+    // (gemessen 0,94 % bei 1–13-Jährigen). Die Ausdehnung wird bei Kindern in der Erstversorgung häufig überschätzt.
+    kinderHinweise: [
+      'Kind: Körperanteile nach Lund und Browder für das genaue Alter (Kopf größer, Beine kleiner als bei Erwachsenen). Die Neunerregel für Erwachsene passt nicht.',
+      'Kontrolle am Kind: Handfläche des Kindes mit Fingern ≈ 1 % der Körperoberfläche.',
+      'Bei Kindern wird die Fläche in der Erstversorgung häufig überschätzt, vor allem bei kleinen, verstreuten Arealen.',
+    ],
     handflaecheProzent: 1, // Handfläche des Patienten inkl. Finger ≈ 1 % (Studien: eher 0,8–0,9 %)
     // Hochrechnung aus dem Foto (spec.md Abschnitt 3g): eine Ansicht zeigt bei Kopf, Armen, Händen,
     // Beinen und Füßen etwa die halbe Region; Rumpf vorne/hinten, Gesäß, Genital sind schon eine Seite.
@@ -684,7 +717,7 @@ function setzeModus(schnell) {
   document.body.classList.toggle('schnell', schnell);
   document.querySelectorAll('#modus input').forEach((i) => { i.checked = (i.value === 'schnell') === schnell; });
   $('modus-hinweis').textContent = schnell
-    ? 'Schnellmodus: Nach dem Foto geht es direkt zum Bericht. Die VKOF wird automatisch aus dem Foto errechnet. Unfallhergang, Risikofaktoren und klinische Befunde fehlen – die Empfehlungen sind dann unvollständig.'
+    ? 'Alter → Region → Foto → Bericht. Die VKOF errechnet die App aus dem Foto.'
     : 'Vollständige Erfassung mit allen Angaben für die Entscheidungsunterstützung.';
   zeigeSchritte(); aktualisiereNav();
 }
@@ -838,22 +871,24 @@ function zeigeRegionen() {
 }
 
 /* ---------- VKOF nach Lund und Browder (spec.md Abschnitt 3f, ENTWURF) ---------- */
+// Kinder: Die Tabelle nach Lund und Browder gibt Werte für 0, 1, 5, 10, 15 Jahre und Erwachsene an.
+// Zwischen diesen Altersstufen wird nach dem genauen Alter linear gemittelt (z. B. 3 Jahre = Mitte
+// zwischen 1 und 5 Jahren), statt auf die nächstjüngere Spalte zu springen (spec.md 3f, ENTWURF).
 function vkofAltersgruppe(alter) {
-  const a = Number(alter);
-  if (alter === '' || !Number.isFinite(a)) return { i: 5, text: 'Erwachsene (kein Alter angegeben)', fehlt: true };
-  if (a < 1) return { i: 0, text: 'unter 1 Jahr' };
-  if (a < 5) return { i: 1, text: '1–4 Jahre' };
-  if (a < 10) return { i: 2, text: '5–9 Jahre' };
-  if (a < 15) return { i: 3, text: '10–14 Jahre' };
-  if (a < 16) return { i: 4, text: '15 Jahre' };
-  return { i: 5, text: 'Erwachsene' };
+  const a = Number(alter), stufen = VORGABEN.vkof.lundBrowderAlter;
+  if (alter === '' || !Number.isFinite(a)) return { i0: 5, i1: 5, t: 0, text: 'Erwachsene (kein Alter angegeben)', fehlt: true };
+  if (a >= stufen[5]) return { i0: 5, i1: 5, t: 0, text: 'Erwachsene' };
+  let i0 = 0; while (i0 < 4 && a >= stufen[i0 + 1]) i0++;
+  const t = Math.max(0, Math.min(1, (a - stufen[i0]) / (stufen[i0 + 1] - stufen[i0])));
+  const jahre = a < 1 ? `${Math.round(a * 12)} Monate` : `${a.toLocaleString('de-DE')} Jahre`;
+  return { i0, i1: i0 + 1, t, text: `${jahre}, kindliche Körperproportionen` };
 }
-// Anteil jeder Region an der gesamten Körperoberfläche (%) für die Altersgruppe
+// Anteil jeder Region an der gesamten Körperoberfläche (%) für das Alter
 function vkofRegionen(gruppe) {
-  const LB = VORGABEN.vkof.lundBrowder, i = gruppe.i;
-  const bein = LB.oberschenkel[i] + LB.unterschenkel[i];
+  const LB = VORGABEN.vkof.lundBrowder, w = (arr) => Math.round((arr[gruppe.i0] * (1 - gruppe.t) + arr[gruppe.i1] * gruppe.t) * 100) / 100;
+  const bein = w(LB.oberschenkel) + w(LB.unterschenkel);
   return {
-    kopf: LB.kopf[i] + LB.hals, rumpf_vorne: LB.rumpfVorne, ruecken: LB.ruecken, genital: LB.genital, gesaess: LB.gesaess,
+    kopf: w(LB.kopf) + LB.hals, rumpf_vorne: LB.rumpfVorne, ruecken: LB.ruecken, genital: LB.genital, gesaess: LB.gesaess,
     arm_re: LB.oberarm + LB.unterarm, arm_li: LB.oberarm + LB.unterarm, hand_re: LB.hand, hand_li: LB.hand,
     bein_re: bein, bein_li: bein, fuss_re: LB.fuss, fuss_li: LB.fuss,
   };
@@ -1048,9 +1083,9 @@ function zeigeFotoVkofAuto() {
       <img src="${zustand.foto}" alt="Foto mit automatischer Markierung">
       ${m.koerperOverlay ? `<img class="overlay" src="${m.koerperOverlay}" alt="">` : ''}${m.gefunden ? `<img class="overlay" src="${m.overlay}" alt="">` : ''}
     </div>
-    <ul class="legende-liste">${MAPPING.klassen.map((k) => `<li><i style="background:rgb(${k.farbe.join(',')})"></i><span>${esc(k.name)}</span></li>`).join('')}</ul>
+    <ul class="legende-liste nur-voll">${MAPPING.klassen.map((k) => `<li><i style="background:rgb(${k.farbe.join(',')})"></i><span>${esc(k.name)}</span></li>`).join('')}</ul>
     ${fotoVkofHTML(m, 's3')}
-    <p class="klein">Die Markierung kann in Schritt 5 geprüft, korrigiert und bestätigt werden; die VKOF rechnet sich dann automatisch neu.</p>`;
+    <p class="klein nur-voll">Die Markierung kann in Schritt 5 geprüft, korrigiert und bestätigt werden; die VKOF rechnet sich dann automatisch neu.</p>`;
 }
 
 function mappingKarteHTML(m, mitVkof = true) {
@@ -1135,7 +1170,7 @@ function fotoVkofHTML(m, ort = 's5') {
     <h3>Automatisch errechnete VKOF aus dem Foto</h3>
     <div class="vkof-gross"><span class="vkof-zahl">${prozentText(v.vkof23 / 100, 1)}</span><span class="vkof-text">verbrannte Körperoberfläche (Grad 2–3), automatisch aus dem Foto${v.spanne23 ? `<br><span style="font-weight:400;font-size:0.9rem">Spanne ${prozentText(v.spanne23[0] / 100, 1)} bis ${prozentText(v.spanne23[1] / 100, 1)}</span>` : ''}</span></div>
     ${auswahl}
-    <div class="info" style="margin-top:8px">
+    <div class="info nur-voll" style="margin-top:8px">
       <span class="${zustand.mappingBestaetigt ? 'bestaetigt' : 'klein'}">Grundlage: ${zustand.mappingBestaetigt ? 'ärztlich geprüfte und bestätigte Markierung' : (zustand.mappingKorrigiert ? 'korrigierte Markierung, noch nicht bestätigt' : 'Vorschlag der App – bitte ' + hinweisOrt)}</span><br>
       Rechnung: ${prozentText(v.anteil23)} der sichtbaren Körperfläche sind Grad 2–3 × ${v.sichtbar.toLocaleString('de-DE')} % Körperoberfläche sichtbar
       (${v.teile.map((t) => `${esc(REGIONEN[t.id])} ${t.pct.toLocaleString('de-DE')} %${t.faktor < 1 ? ' × ½' : ''}`).join(' + ')})
@@ -1719,7 +1754,7 @@ function cdssAuswerten() {
   if (r.instabil === 'ja') itsGruende.push('Atemweg, Atmung, Kreislauf oder Bewusstsein gestört');
   if (strom) itsGruende.push('Strom/Blitz: Überwachung des Herzrhythmus');
   if (vk != null && vk >= C.its.vkof[gruppe]) itsGruende.push(`VKOF ≥ ${C.its.vkof[gruppe]} %${wer}: großer Volumenbedarf, Gefahr von Schock und Unterkühlung`);
-  if (absi.mod.lo >= C.its.absi) itsGruende.push(`Modifizierter ABSI ≥ ${C.its.absi} (Überlebenswahrscheinlichkeit unter 90 %)`);
+  if (!kind && absi.mod.lo >= C.its.absi) itsGruende.push(`Modifizierter ABSI ≥ ${C.its.absi} (Überlebenswahrscheinlichkeit unter 90 %)`);
   const its = { status: itsGruende.length ? 'ja' : vk == null ? 'unbekannt' : 'nein', gruende: itsGruende,
     titel: itsGruende.length ? 'Intensivmedizinische Behandlung bzw. Überwachung wahrscheinlich nötig' : vk == null ? 'Nicht beurteilbar: VKOF fehlt' : 'Kein Hinweis auf Intensivpflicht aus den Angaben' };
 
@@ -1826,25 +1861,27 @@ function cdssHTML(c) {
   return `
     <section class="cdss">
       <div class="cdss-band">Entscheidungsunterstützung · ENTWURF nach AWMF-Leitlinien 044-001 (Erwachsene) und 006-128 (Kinder) · vom Medizin-Team zu prüfen · ersetzt keine ärztliche Entscheidung</div>
-      ${SCHNELL ? '<p class="meldung" style="margin:0 0 10px"><strong>Schnellmodus:</strong> Unfallhergang, Risikofaktoren (z. B. Inhalationstrauma, Strom) und klinische Befunde wurden nicht erfasst. Die Empfehlungen beruhen nur auf Alter, Region und Foto und sind unvollständig.</p>' : ''}
+      ${SCHNELL ? '<p class="meldung" style="margin:0 0 10px"><strong>Schnellmodus:</strong> ohne Unfallhergang, Risikofaktoren und Klinik – Empfehlungen unvollständig.</p>' : ''}
       ${vkofBlock}
-      ${c.kind ? '<p class="klein" style="margin:6px 0 0">Kind (unter 16 Jahren): Es gelten die Schwellen der Kinder-Leitlinie und die Kinder-Berechnung der Flüssigkeit.</p>' : ''}
+      ${c.kind ? `<div class="info" style="margin-top:8px"><strong>Kind (unter 16 Jahren)</strong> · Schwellen der Kinder-Leitlinie, Kinder-Berechnung der Flüssigkeit, kein ABSI.<ul>${VORGABEN.vkof.kinderHinweise.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
       <div class="cdss-raster">
         ${kachel(z.status, 'Verbrennungszentrum', z.titel,
           (z.ja.length ? '<strong>Erfüllte Kriterien:</strong>' + liste(z.ja) : '')
           + (z.pruefen.length ? '<strong>Prüfen:</strong>' + liste(z.pruefen) : '')
           + (z.zeit.length ? '<strong>Wann und wie:</strong>' + liste(z.zeit) : '')
-          + (z.offen.length ? `<p class="klein">Noch offen bzw. unklar: ${esc(z.offen.join(', '))}</p>` : ''))}
+          + (z.offen.length ? `<p class="klein nur-voll">Noch offen bzw. unklar: ${esc(z.offen.join(', '))}</p>` : ''))}
         ${kachel(c.its.status, 'Intensivstation', c.its.titel,
-          liste(c.its.gruende) + '<p class="klein">Schwellen für die Intensivstation sind PLATZHALTER (keine Leitlinienzahl gefunden).</p>')}
+          liste(c.its.gruende) + '<p class="klein nur-voll">Schwellen für die Intensivstation sind PLATZHALTER (keine Leitlinienzahl gefunden).</p>')}
         ${kachel(c.vol.status, 'Volumentherapie', c.vol.titel,
-          liste(c.vol.punkte) + `<p class="klein">Ab ${VORGABEN.cdss.volumen.abVkof[c.kind ? 'kind' : 'erw']} % VKOF: PLATZHALTER (keine Leitlinienzahl gefunden).</p>`)}
+          liste(c.vol.punkte) + `<p class="klein nur-voll">Ab ${VORGABEN.cdss.volumen.abVkof[c.kind ? 'kind' : 'erw']} % VKOF: PLATZHALTER (keine Leitlinienzahl gefunden).</p>`)}
         ${kachel(z.status === 'ja' ? 'ja' : 'info', 'Débridement / Dusch-Débridement', c.deb.titel, liste(c.deb.punkte))}
       </div>
       <h3>Präklinische Maßnahmen · auf jeden Fall</h3>
       <ol class="cdss-check">${c.pk.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+      <div class="nur-voll">
       <h3>Modifizierter ABSI (Abbreviated Burn Severity Index)</h3>
-      ${absiBlock}
+      ${c.kind ? '<p class="klein" style="margin:0">Bei Kindern nicht angewendet: Der ABSI wurde für Erwachsene entwickelt und ist für Kinder nicht validiert.</p>' : absiBlock}
+      </div>
     </section>`;
 }
 
@@ -1871,6 +1908,7 @@ function zeigeBericht() {
     </div>
     ${zustand.befundIstBeispiel ? '<span class="beispiel-marke">ENTHÄLT BEISPIELDATEN · Tiefenprofil nicht aus dem Foto berechnet</span>' : ''}
     ${cdssHTML(cdssAuswerten())}
+    <div class="nur-voll">
     <h3>Patient</h3>
     <dl>
       <dt>Alter</dt><dd>${esc(p.alter ? p.alter + ' Jahre' : 'nicht angegeben')}</dd>
@@ -1895,6 +1933,7 @@ function zeigeBericht() {
     <p style="margin:0">${esc(profilText)}</p>
     ${k ? `<p style="margin:6px 0 0">Diagnostischer Tiefenkorridor: ${esc(VORGABEN.schichten[k.von].klasse)}${k.bis !== k.von ? ' bis ' + esc(VORGABEN.schichten[k.bis].klasse) : ''} <span class="klein">(vorläufige Regel)</span></p>` : ''}
     ${b ? listenHTML(b) : ''}
+    </div>
     <p class="klein" style="margin-top:18px">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung. Keine Daten werden gespeichert.</p>`;
 }
 $('btn-drucken').addEventListener('click', () => window.print());
@@ -1917,7 +1956,8 @@ $('btn-neustart').addEventListener('click', () => {
   geheZu(1);
 });
 
-setzeModus(false);
+// ?schnell=1 startet direkt im Schnellmodus (z. B. für das iPhone-Mockup)
+setzeModus(new URLSearchParams(location.search).get('schnell') === '1');
 geheZu(1);
 </script>
 </body>

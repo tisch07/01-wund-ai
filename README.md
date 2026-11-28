@@ -44,10 +44,11 @@ Immer gilt: keine Ampel, keine feste Diagnose. Im Ergebnis stehen immer „Eine 
 | `KONZEPT.md` | App-Konzept: 5 Screens, Bericht, Farbkonzept, Technik, Umsetzungsstand |
 | `spec.md` | Medizinische Vorgaben: Burn Depth Scale, Pflichtsätze, was die App nie tut. Nur das Medizin-Team ändert sie. |
 | `server.js` | Kleiner Server, liefert die Seite aus. Start: `node --env-file=.env server.js` |
-| `vendor-laden.js` | **Einmalig nach dem Klonen:** `node vendor-laden.js` lädt `public/vendor/transformers.min.js` (0,6 MB, Apache-2.0). Die Datei liegt nicht im Repository, weil GitHubs Geheimnis-Scanner darin fälschlich einen API-Schlüssel meldet. Ohne sie läuft die App ohne SAM mit dem bisherigen Modell. |
+| `vendor-laden.js` | Nur falls `public/vendor/transformers.min.js` fehlt: `node vendor-laden.js` lädt sie nach (0,6 MB, Apache-2.0). GitHubs Geheimnis-Scanner meldet in dieser Datei fälschlich einen API-Schlüssel (dort stehen nur Klassennamen wie „MistralModel“); sie wurde nach Prüfung als Fehlalarm freigegeben. Ohne sie läuft die App ohne SAM mit dem bisherigen Modell. |
 | `public/index.html` | Die App: Foto-Upload, Vorschau, Befund mit Burn Depth Scale. Beispielbefunde unter `?demo=1` |
 | `public/mapping.js` | Farbanalyse für das Burn Depth Mapping (Regeln und Schwellen, siehe `spec.md` 3d). Wird von App und Markier-Werkzeug genutzt. |
 | `public/modell.js` | Gelerntes zweistufiges Modell (verbrannt ja/nein mit hoher Sensitivität, dann Klasse), aus den Team-Markierungen gelernt; Messwerte stehen im Dateikopf |
+| `public/iphone.html` | Präsentation: zwei bedienbare iPhone-Mockups mit der echten App (vollständige Erfassung und Schnellmodus). Öffnen: `http://localhost:3000/iphone.html` |
 | `public/sam.js` | Anbindung des vortrainierten Segmentierungsmodells SlimSAM (Apache-2.0). Läuft im Browser, lädt nichts aus dem Internet, das Foto verlässt das Gerät nicht. Liefert Bildmerkmale und zeichnet den Körperumriss nach. |
 | `public/modell-sam.js` | Gelerntes Modell, das zusätzlich die SAM-Merkmale nutzt. Fehlt SAM, gilt automatisch `modell.js`. Messwerte im Dateikopf. |
 | `public/vendor/` | Mitgelieferte Dateien: transformers.js 4.3.2, ONNX Runtime (WebAssembly), SlimSAM-Modell (zusammen ca. 29 MB, Apache-2.0) |

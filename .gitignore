@@ -10,5 +10,3 @@ daten/markierungen/privat__*
 # Lokale Backups (enthalten private Markierungen)
 backup/
 
-# Wird mit 'node vendor-laden.js' geladen (GitHub meldet darin faelschlich einen API-Schluessel)
-public/vendor/transformers.min.js
