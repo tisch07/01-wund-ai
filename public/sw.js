@@ -28,7 +28,8 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    // Nur eigene alte Versionen löschen (nicht z. B. den Modell-Speicher „transformers-cache“ von sam.js)
+    for (const k of await caches.keys()) if (k.startsWith('burnlens-') && k !== CACHE) await caches.delete(k);
     await self.clients.claim();
   })());
 });
