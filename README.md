@@ -52,6 +52,7 @@ Immer gilt: keine Ampel, keine feste Diagnose. Im Ergebnis stehen immer „Eine 
 | `public/sam.js` | Anbindung des vortrainierten Segmentierungsmodells SlimSAM (Apache-2.0). Läuft im Browser, lädt nichts aus dem Internet, das Foto verlässt das Gerät nicht. Liefert Bildmerkmale und zeichnet den Körperumriss nach. |
 | `public/modell-sam.js` | Gelerntes Modell, das zusätzlich die SAM-Merkmale nutzt. Fehlt SAM, gilt automatisch `modell.js`. Messwerte im Dateikopf. |
 | `public/vendor/` | Mitgelieferte Dateien: transformers.js 4.3.2, ONNX Runtime (WebAssembly), SlimSAM-Modell (zusammen ca. 29 MB, Apache-2.0) |
+| `public/werkzeug/artifact-bauen.js` | Erzeugt aus `public/iphone.html` die Startseite des Online-Prototyps (claude.ai-Artifact): `node public/werkzeug/artifact-bauen.js <Zieldatei>` |
 | `public/werkzeug/sam-training.js` | Training und ehrliche Messung (Kreuzvalidierung nach Bildgruppen) der Modelle mit und ohne SAM, nur am eigenen Rechner |
 | `backup/` | Lokale Sicherung vor dem Einbau von SAM (nicht auf GitHub, enthält private Markierungen). Git-Markierung: `backup-vor-segmentierungsmodell` |
 | `public/markieren.html` | Markier-Werkzeug fürs Team: Testbilder aus `daten/` markieren (Pinsel, Zauberstab, Tastenkürzel), mit dem App-Vorschlag vergleichen, Farbschwellen abstimmen. Nur über den Server öffnen: `http://localhost:3000/markieren.html` |

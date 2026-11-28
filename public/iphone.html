@@ -2,115 +2,174 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wund-AI auf dem iPhone</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- ARTIFACT-START (alles ab hier wird für den Online-Prototyp übernommen, siehe werkzeug/artifact-bauen.js) -->
+<title>Wund-AI Prototyp</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <style>
-  :root { --akzent: #0b5cad; --dunkel: #083f78; --text: #13233a; --leise: #4f6079; }
+  /* Layout: breit = Text links, zwei iPhones rechts (füllen die Höhe) · mittel = iPhones oben, Text darunter ·
+     Handy = kein Rahmen, die App füllt den Bildschirm (startet im Schnellmodus, Umschalter steckt in der App) */
+  :root {
+    --bg: #f2f6fb; --bg-tief: #dde7f3; --fg: #13233a; --leise: #52637b; --akzent: #0b5cad; --akzent-tief: #083f78;
+    --flaeche: #ffffff; --linie: #dbe4ef; --warn-bg: #fff4d6; --warn-fg: #5a4300; --rahmen: #16181c; --segment: #e3ebf5;
+    --schrift: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --anzeige: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #0c1420; --bg-tief: #13233a; --fg: #e8eef7; --leise: #a5b4c8; --akzent: #6eaaf0; --akzent-tief: #a9cdf6;
+    --flaeche: #142133; --linie: #243650; --warn-bg: #3a3016; --warn-fg: #f3dc9a; --rahmen: #050607; --segment: #1b2b42; color-scheme: dark;
+  } }
+  :root[data-theme="dark"] {
+    --bg: #0c1420; --bg-tief: #13233a; --fg: #e8eef7; --leise: #a5b4c8; --akzent: #6eaaf0; --akzent-tief: #a9cdf6;
+    --flaeche: #142133; --linie: #243650; --warn-bg: #3a3016; --warn-fg: #f3dc9a; --rahmen: #050607; --segment: #1b2b42; color-scheme: dark;
+  }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
-    margin: 0; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-    color: var(--text); background: radial-gradient(1200px 700px at 50% -10%, #dfeaf7 0%, #eef3f9 45%, #e6ecf3 100%);
+    margin: 0; font-family: var(--schrift); color: var(--fg); background: var(--bg);
+    background-image: radial-gradient(900px 600px at 85% 10%, var(--bg-tief) 0%, transparent 70%);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
-  header { text-align: center; padding: 28px 16px 8px; }
-  header h1 { margin: 0; font-size: 1.9rem; color: var(--dunkel); letter-spacing: -0.01em; }
-  header p { margin: 6px auto 0; max-width: 760px; color: var(--leise); }
-  .hinweis { display: inline-block; margin-top: 10px; background: #fff4d6; color: #5a4300; border: 1px solid #e8d38f; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 0.9rem; }
-  .buehne { display: flex; justify-content: center; align-items: flex-start; gap: 48px; flex-wrap: wrap; padding: 18px 16px 40px; }
-  figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
-  figcaption { margin-top: 14px; text-align: center; }
-  figcaption strong { display: block; font-size: 1.05rem; }
-  figcaption span { color: var(--leise); font-size: 0.9rem; }
 
-  /* iPhone (393 × 852 Punkte, wie iPhone 15/16) */
-  .halter { width: calc(417px * var(--s)); height: calc(876px * var(--s)); }
-  .iphone {
-    --s: 1; position: relative; width: 417px; height: 876px; transform: scale(var(--s)); transform-origin: top left;
-    border-radius: 68px; padding: 12px; background: #1b1d21;
-    box-shadow: 0 0 0 2px #3a3d43, 0 0 0 5px #0d0e10, 0 30px 60px rgba(8, 30, 60, 0.35), inset 0 0 2px rgba(255,255,255,0.25);
-  }
-  .iphone::before, .iphone::after { content: ""; position: absolute; background: #2a2d32; border-radius: 3px; }
-  .iphone::before { left: -6px; top: 170px; width: 4px; height: 62px; box-shadow: 0 86px 0 #2a2d32; } /* Lautstärke */
-  .iphone::after { right: -6px; top: 220px; width: 4px; height: 96px; } /* Seitentaste */
+  .seite { min-height: 100%; display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: clamp(24px, 4vw, 64px);
+    align-items: center; max-width: 1400px; margin: 0 auto; padding-block: 24px; }
+  .text { min-width: 0; }
+  .marke { display: flex; align-items: center; gap: 10px; }
+  .marke i { width: 38px; height: 38px; border-radius: 11px; flex: none; background: linear-gradient(135deg, #2f75c2, #083f78);
+    box-shadow: inset 0 0 0 7px rgba(255,255,255,0.28); }
+  .marke h1 { margin: 0; font-family: var(--anzeige); font-size: clamp(2rem, 3.2vw, 2.7rem); font-weight: 800; letter-spacing: -0.03em; color: var(--akzent-tief); }
+  .ueber { margin: 0 0 14px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--akzent); }
+  .lead { margin: 14px 0 0; font-size: 1.08rem; line-height: 1.5; color: var(--fg); text-wrap: pretty; }
+  .liste { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 14px; }
+  .liste li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+  .liste svg { width: 34px; height: 34px; padding: 7px; border-radius: 10px; background: var(--flaeche); border: 1px solid var(--linie); color: var(--akzent); }
+  .liste strong { display: block; font-size: 0.98rem; }
+  .liste span { color: var(--leise); font-size: 0.9rem; line-height: 1.4; }
+  .ablauf { margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.86rem; color: var(--leise); }
+  .ablauf b { background: var(--flaeche); border: 1px solid var(--linie); color: var(--fg); border-radius: 999px; padding: 4px 10px; font-weight: 600; }
+  .hinweis { margin-top: 20px; display: inline-block; background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 8px 12px; font-weight: 600; font-size: 0.85rem; }
+
+  .buehne { display: flex; justify-content: center; align-items: flex-start; gap: clamp(20px, 3vw, 44px); min-width: 0; }
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
+  figcaption { margin-bottom: 12px; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.92rem;
+    background: var(--flaeche); border: 1px solid var(--linie); border-radius: 999px; padding: 6px 14px; color: var(--fg); }
+
+  /* iPhone (Bildschirm 393 × 852 Punkte) */
+  .halter { width: calc(417px * var(--s, 0.8)); height: calc(876px * var(--s, 0.8)); }
+  .iphone { position: relative; width: 417px; height: 876px; transform: scale(var(--s, 0.8)); transform-origin: top left;
+    border-radius: 68px; padding: 12px; background: var(--rahmen);
+    box-shadow: 0 0 0 2px #3b3e45, 0 0 0 5px #0b0c0e, 0 40px 80px -20px rgba(8, 30, 60, 0.45); }
+  .iphone::before, .iphone::after { content: ""; position: absolute; background: #2a2d33; border-radius: 3px; }
+  .iphone::before { left: -7px; top: 172px; width: 4px; height: 60px; box-shadow: 0 80px 0 #2a2d33; }
+  .iphone::after { right: -7px; top: 222px; width: 4px; height: 94px; }
   .bildschirm { position: relative; width: 393px; height: 852px; border-radius: 56px; overflow: hidden; background: #fff; }
-  .statusleiste {
-    position: absolute; inset: 0 0 auto 0; height: 54px; z-index: 3; display: flex; align-items: center; justify-content: space-between;
-    padding: 6px 34px 0 46px; font-weight: 600; font-size: 16px; background: #fff4d6; color: #000;
-  }
+  .statusleiste { position: absolute; inset: 0 0 auto 0; height: 54px; z-index: 3; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 32px 0 44px; font: 600 16px var(--schrift); background: #fff4d6; color: #000; }
   .insel { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 4; }
   .symbole { display: flex; gap: 6px; align-items: center; }
-  .symbole svg { display: block; }
-  iframe { position: absolute; top: 54px; left: 0; width: 393px; height: 798px; border: 0; background: #f5f8fc; }
+  .bildschirm iframe { position: absolute; top: 54px; left: 0; width: 393px; height: 798px; border: 0; background: #f5f8fc; }
   .homeleiste { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: rgba(0,0,0,0.85); z-index: 5; pointer-events: none; }
 
-  .punkte { max-width: 980px; margin: 0 auto; padding: 0 16px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-  .punkt { background: #fff; border: 1px solid #d3deeb; border-radius: 14px; padding: 14px 16px; }
-  .punkt strong { color: var(--dunkel); display: block; margin-bottom: 4px; }
-  .punkt span { color: var(--leise); font-size: 0.92rem; }
-  footer { text-align: center; color: var(--leise); font-size: 0.85rem; padding: 0 16px 28px; }
+  /* Handy-Ansicht: App ohne Rahmen */
+  .handy { display: none; }
+
+  /* mittel: iPhones oben, Text darunter */
+  @media (max-width: 1060px) {
+    .seite { grid-template-columns: 1fr; align-items: start; }
+    .buehne { order: -1; }
+    .text { max-width: 640px; margin: 0 auto; }
+  }
+  /* Handy: kein Mockup, die App füllt den Bildschirm */
+  @media (max-width: 640px) {
+    body { padding: 0; background-image: none; }
+    .seite { display: none; }
+    .handy { display: flex; flex-direction: column; height: 100%; }
+    .handy iframe { flex: 1; width: 100%; border: 0; background: #f5f8fc; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Wund-AI</h1>
-  <p>Verbrennungen am Unfallort einschätzen: verbrannte Körperoberfläche automatisch aus dem Foto, Empfehlungen nach AWMF-Leitlinie. Beide iPhones sind bedienbar.</p>
-  <span class="hinweis">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</span>
-</header>
 
-<main class="buehne">
-  <figure>
-    <div class="halter"><div class="iphone">
-      <div class="bildschirm">
+<div class="seite" data-app="index.html">
+  <section class="text">
+    <p class="ueber">AKKI Hackathon 2026 · Prototyp</p>
+    <div class="marke"><i aria-hidden="true"></i><h1>Wund-AI</h1></div>
+    <p class="lead">Verbrennungen am Einsatzort einschätzen: Die App errechnet die verbrannte Körperoberfläche aus dem Foto und empfiehlt nach AWMF-Leitlinie, wohin der Patient gehört.</p>
+    <ul class="liste">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>
+        <div><strong>VKOF automatisch aus dem Foto</strong><span>Vortrainiertes Bildmodell (SAM) direkt auf dem Gerät – Fotos verlassen das Gerät nicht.</span></div></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M10 21v-5h4v5"/><path d="M12 8v4M10 10h4"/></svg>
+        <div><strong>Entscheidungsunterstützung</strong><span>Verbrennungszentrum, Intensivstation, Volumen, Débridement, präklinische Maßnahmen.</span></div></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M12 9v6M8 12h8M10 21l2-6 2 6"/></svg>
+        <div><strong>Kinder</strong><span>Lund und Browder nach genauem Alter, Schätzgewicht, Flüssigkeit nach Gewicht.</span></div></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>
+        <div><strong>Ärztliche Kontrolle</strong><span>Markierung im Foto prüfen, korrigieren, bestätigen – die VKOF rechnet sich neu.</span></div></li>
+    </ul>
+    <p class="ablauf" aria-label="Ablauf im Schnellmodus"><b>Alter</b>→<b>Region</b>→<b>Foto</b>→<b>Bericht</b></p>
+    <span class="hinweis">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</span>
+  </section>
+
+  <section class="buehne" aria-label="Bedienbare iPhone-Ansichten">
+    <figure>
+      <figcaption>Vollständige Erfassung</figcaption>
+      <div class="halter"><div class="iphone"><div class="bildschirm">
         <div class="statusleiste"><span class="uhr">9:41</span><span class="symbole" aria-hidden="true">
-          <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
-          <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2C13.4 1.5 10.8.4 8 .4S2.6 1.5.6 3.5l1.2 1.2C3.4 3.1 5.6 2.2 8 2.2zm0 3.6c1.4 0 2.7.5 3.7 1.5l1.2-1.2C11.6 4.8 9.9 4.1 8 4.1s-3.6.7-4.9 2l1.2 1.2c1-1 2.3-1.5 3.7-1.5zM8 9.4l2-2c-.5-.5-1.2-.8-2-.8s-1.5.3-2 .8l2 2z"/></svg>
-          <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="20" height="9" rx="2"/><rect x="24.5" y="4" width="2" height="5" rx="1" opacity="0.4"/></svg>
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="#000"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="#000"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2C13.4 1.5 10.8.4 8 .4S2.6 1.5.6 3.5l1.2 1.2C3.4 3.1 5.6 2.2 8 2.2zm0 3.6c1.4 0 2.7.5 3.7 1.5l1.2-1.2C11.6 4.8 9.9 4.1 8 4.1s-3.6.7-4.9 2l1.2 1.2c1-1 2.3-1.5 3.7-1.5zM8 9.4l2-2c-.5-.5-1.2-.8-2-.8s-1.5.3-2 .8l2 2z"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="#000" opacity="0.4"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#000"/><rect x="24.5" y="4" width="2" height="5" rx="1" fill="#000" opacity="0.4"/></svg>
         </span></div>
         <div class="insel"></div>
-        <iframe src="/" title="Wund-AI vollständige Erfassung"></iframe>
+        <iframe data-pfad="" title="Wund-AI vollständige Erfassung"></iframe>
         <div class="homeleiste"></div>
-      </div>
-    </div></div>
-    <figcaption><strong>Vollständige Erfassung</strong><span>Unfallhergang, Risikofaktoren, Klinik, Tiefenprofil</span></figcaption>
-  </figure>
-
-  <figure>
-    <div class="halter"><div class="iphone">
-      <div class="bildschirm">
+      </div></div></div>
+    </figure>
+    <figure>
+      <figcaption>⚡ Schnellmodus</figcaption>
+      <div class="halter"><div class="iphone"><div class="bildschirm">
         <div class="statusleiste"><span class="uhr">9:41</span><span class="symbole" aria-hidden="true">
-          <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
-          <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2C13.4 1.5 10.8.4 8 .4S2.6 1.5.6 3.5l1.2 1.2C3.4 3.1 5.6 2.2 8 2.2zm0 3.6c1.4 0 2.7.5 3.7 1.5l1.2-1.2C11.6 4.8 9.9 4.1 8 4.1s-3.6.7-4.9 2l1.2 1.2c1-1 2.3-1.5 3.7-1.5zM8 9.4l2-2c-.5-.5-1.2-.8-2-.8s-1.5.3-2 .8l2 2z"/></svg>
-          <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="20" height="9" rx="2"/><rect x="24.5" y="4" width="2" height="5" rx="1" opacity="0.4"/></svg>
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="#000"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="#000"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2C13.4 1.5 10.8.4 8 .4S2.6 1.5.6 3.5l1.2 1.2C3.4 3.1 5.6 2.2 8 2.2zm0 3.6c1.4 0 2.7.5 3.7 1.5l1.2-1.2C11.6 4.8 9.9 4.1 8 4.1s-3.6.7-4.9 2l1.2 1.2c1-1 2.3-1.5 3.7-1.5zM8 9.4l2-2c-.5-.5-1.2-.8-2-.8s-1.5.3-2 .8l2 2z"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="#000" opacity="0.4"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#000"/><rect x="24.5" y="4" width="2" height="5" rx="1" fill="#000" opacity="0.4"/></svg>
         </span></div>
         <div class="insel"></div>
-        <iframe src="/?schnell=1" title="Wund-AI Schnellmodus"></iframe>
+        <iframe data-pfad="#schnell" title="Wund-AI Schnellmodus"></iframe>
         <div class="homeleiste"></div>
-      </div>
-    </div></div>
-    <figcaption><strong>⚡ Schnellmodus</strong><span>Alter → Region → Foto → Bericht</span></figcaption>
-  </figure>
-</main>
+      </div></div></div>
+    </figure>
+  </section>
+</div>
 
-<section class="punkte">
-  <div class="punkt"><strong>VKOF automatisch</strong><span>Aus dem Foto, mit vortrainiertem Segmentierungsmodell (SAM) auf dem Gerät; Fotos verlassen das Gerät nicht.</span></div>
-  <div class="punkt"><strong>Entscheidungsunterstützung</strong><span>Verbrennungszentrum, Intensivstation, Volumen, Débridement, präklinische Maßnahmen (Entwurf nach AWMF 044-001 / 006-128).</span></div>
-  <div class="punkt"><strong>Kinder</strong><span>Lund und Browder nach genauem Alter, Schätzgewicht, Flüssigkeit nach Gewicht, kein ABSI.</span></div>
-  <div class="punkt"><strong>Ärztliche Kontrolle</strong><span>Markierung im Foto prüfen, korrigieren und bestätigen – die VKOF rechnet sich neu.</span></div>
-</section>
-<footer>Wund-AI · AKKI Hackathon 2026 · Prototyp</footer>
+<!-- Handy: nur die App, bildschirmfüllend (die Moduswahl steckt in der App) -->
+<div class="handy">
+  <iframe id="handy-app" title="Wund-AI"></iframe>
+</div>
 
 <script>
-  // iPhones an die Fensterhöhe anpassen (immer ganz sichtbar)
+  const APP = document.querySelector('.seite').dataset.app;   // index.html lokal, app.html im Online-Prototyp
+  const handy = () => matchMedia('(max-width: 640px)').matches;
+  // iframes erst laden, wenn sie sichtbar sind (auf dem Handy nur eine App, auf großen Bildschirmen zwei)
+  function laden() {
+    if (handy()) {
+      const f = document.getElementById('handy-app');
+      if (!f.src) f.src = APP + '#schnell';
+    } else {
+      document.querySelectorAll('.bildschirm iframe').forEach((f) => { if (!f.src) f.src = APP + f.dataset.pfad; });
+      skalieren();
+    }
+  }
+  // iPhones an die verfügbare Höhe und Breite anpassen (immer ganz sichtbar)
   function skalieren() {
-    const oben = document.querySelector('.buehne').offsetTop + 70; // Überschrift + Bildunterschrift
-    const verfuegbar = Math.max(320, window.innerHeight - oben);
-    const breit = window.innerWidth < 900 ? (window.innerWidth - 32) / 417 : 1;
-    const s = Math.min(1, verfuegbar / 876, breit);
+    const buehne = document.querySelector('.buehne');
+    const breitModus = !matchMedia('(max-width: 1060px)').matches;
+    const hoehe = (breitModus ? window.innerHeight - 64 : Math.max(560, window.innerHeight * 0.78)) - 56; // minus Rand und Beschriftung
+    const breite = (breitModus ? buehne.clientWidth : document.documentElement.clientWidth - 32) / 2 - 24;
+    const s = Math.max(0.42, Math.min(1, hoehe / 876, breite / 417));
     document.querySelectorAll('.iphone, .halter').forEach((e) => e.style.setProperty('--s', s.toFixed(3)));
   }
-  skalieren(); addEventListener('resize', skalieren);
-  // Echte Uhrzeit in der Statusleiste
+  laden(); addEventListener('resize', laden);
   const uhr = () => document.querySelectorAll('.uhr').forEach((u) => { u.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); });
   uhr(); setInterval(uhr, 20000);
 </script>
+<!-- ARTIFACT-ENDE -->
 </body>
 </html>
