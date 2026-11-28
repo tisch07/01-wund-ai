@@ -1956,8 +1956,8 @@ $('btn-neustart').addEventListener('click', () => {
   geheZu(1);
 });
 
-// ?schnell=1 startet direkt im Schnellmodus (z. B. für das iPhone-Mockup)
-setzeModus(new URLSearchParams(location.search).get('schnell') === '1');
+// ?schnell=1 oder #schnell startet direkt im Schnellmodus (z. B. für das iPhone-Mockup)
+setzeModus(new URLSearchParams(location.search).get('schnell') === '1' || location.hash === '#schnell');
 geheZu(1);
 </script>
 </body>

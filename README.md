@@ -48,7 +48,7 @@ Immer gilt: keine Ampel, keine feste Diagnose. Im Ergebnis stehen immer „Eine 
 | `public/index.html` | Die App: Foto-Upload, Vorschau, Befund mit Burn Depth Scale. Beispielbefunde unter `?demo=1` |
 | `public/mapping.js` | Farbanalyse für das Burn Depth Mapping (Regeln und Schwellen, siehe `spec.md` 3d). Wird von App und Markier-Werkzeug genutzt. |
 | `public/modell.js` | Gelerntes zweistufiges Modell (verbrannt ja/nein mit hoher Sensitivität, dann Klasse), aus den Team-Markierungen gelernt; Messwerte stehen im Dateikopf |
-| `public/iphone.html` | Präsentation: zwei bedienbare iPhone-Mockups mit der echten App (vollständige Erfassung und Schnellmodus). Öffnen: `http://localhost:3000/iphone.html` |
+| `public/iphone.html` | Präsentation: zwei bedienbare iPhone-Mockups mit der echten App (vollständige Erfassung und Schnellmodus). Öffnen: `http://localhost:3000/iphone.html`. Online ohne Laptop (läuft komplett im Browser, ohne Claude-API): https://claude.ai/artifact/A5NvpbZLuRdXiwMCxzPUcU – privat, Freigabe über das Teilen-Menü. Dort liegen die Modelldateien als `.onnx.wasm` (Artifacts liefern kein `.onnx` aus; `sam.js` fällt automatisch darauf zurück). |
 | `public/sam.js` | Anbindung des vortrainierten Segmentierungsmodells SlimSAM (Apache-2.0). Läuft im Browser, lädt nichts aus dem Internet, das Foto verlässt das Gerät nicht. Liefert Bildmerkmale und zeichnet den Körperumriss nach. |
 | `public/modell-sam.js` | Gelerntes Modell, das zusätzlich die SAM-Merkmale nutzt. Fehlt SAM, gilt automatisch `modell.js`. Messwerte im Dateikopf. |
 | `public/vendor/` | Mitgelieferte Dateien: transformers.js 4.3.2, ONNX Runtime (WebAssembly), SlimSAM-Modell (zusammen ca. 29 MB, Apache-2.0) |

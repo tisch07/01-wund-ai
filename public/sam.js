@@ -17,6 +17,18 @@ env.backends.onnx.wasm.wasmPaths = {
 };
 env.backends.onnx.wasm.numThreads = 1;  // ohne besondere Server-Header nur ein Thread möglich
 
+// Manche Hosts (z. B. claude.ai-Artifacts) liefern keine .onnx-Dateien aus. Dort liegen die Modelldateien
+// zusätzlich als „….onnx.wasm“ (gleicher Inhalt). Fehlt die .onnx-Datei, wird dieser Name versucht.
+{
+  const f0 = window.fetch.bind(window);
+  window.fetch = async (u, o) => {
+    const s = typeof u === 'string' ? u : (u && u.url) || String(u);
+    if (!/\.onnx(\?|$)/.test(s)) return f0(u, o);
+    const r = await f0(u, o).catch(() => null);
+    return r && r.ok ? r : f0(s.replace(/\.onnx(\?|$)/, '.onnx.wasm$1'), o);
+  };
+}
+
 const MODELL = 'Xenova/slimsam-77-uniform';
 let laden = null;
 
