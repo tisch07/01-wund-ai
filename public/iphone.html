@@ -47,10 +47,10 @@
   .grenzen li + li { margin-top: 4px; }
   .hinweis { margin: 22px 0 0; padding: 10px 0 0; border-top: 2px solid var(--hinweis); color: var(--hinweis); font-weight: 500; font-size: 0.9rem; }
 
-  .qr { margin-top: 20px; display: flex; gap: 14px; align-items: center; }
-  .qr img { flex: none; border: 1px solid var(--linie); border-radius: 6px; background: #fff; }
-  .qr p { margin: 0; font-size: 0.9rem; color: var(--leise); }
-  .qr strong { color: var(--fg); font-weight: 600; }
+  .kopfzeile { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .qr { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--leise); font-size: 0.72rem; }
+  .qr img { border: 1px solid var(--linie); border-radius: 6px; background: #fff; }
+  .qr:focus-visible { outline: 2px solid var(--akzent); outline-offset: 3px; }
   .buehne { display: flex; justify-content: center; align-items: flex-start; gap: clamp(20px, 3vw, 48px); min-width: 0; }
   figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
   figcaption { margin-top: 12px; font-size: 0.88rem; color: var(--leise); }
@@ -86,8 +86,16 @@
 
 <div class="seite" data-app="index.html">
   <section class="text">
-    <h1>BurnLens</h1>
-    <p class="unter">Prototyp für den AKKI Hackathon 2026</p>
+    <div class="kopfzeile">
+      <div>
+        <h1>BurnLens</h1>
+        <p class="unter">Prototyp für den AKKI Hackathon 2026</p>
+      </div>
+      <a class="qr" href="https://wund-ai.vercel.app">
+        <img src="qr-wund-ai.svg" width="84" height="84" alt="QR-Code zu https://wund-ai.vercel.app">
+        <span>Auf dem Handy öffnen</span>
+      </a>
+    </div>
     <p class="absatz">Die App schätzt bei Verbrennungen die verbrannte Körperoberfläche (VKOF) aus einem Foto und leitet daraus Empfehlungen nach den AWMF-Leitlinien 044-001 und 006-128 ab. Beide Geräte rechts lassen sich bedienen.</p>
 
     <h2>Was eingegeben wird und was herauskommt</h2>
@@ -106,11 +114,6 @@
     </ul>
 
     <p class="hinweis">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</p>
-
-    <div class="qr">
-      <img src="qr-wund-ai.svg" width="112" height="112" alt="QR-Code zu https://wund-ai.vercel.app">
-      <p><strong>Auf dem Handy öffnen</strong><br><span class="zahl">wund-ai.vercel.app</span></p>
-    </div>
   </section>
 
   <section class="buehne" aria-label="Bedienbare Ansichten der App">
