@@ -67,6 +67,7 @@ Ablauf **vollständig**, Beispiel: Kind, 4 Jahre, Verbrühung an Rumpf und Hand.
 |---|---|
 | **VKOF aus dem Foto** | Erkennt Körper und verbrannte Areale im Foto und rechnet über die Tabelle nach **Lund und Browder** in Prozent der Körperoberfläche um. Mehrere Regionen pro Foto, je „eine Seite“ oder „rundum“. Ausgabe mit Spanne. Grad 1 zählt nicht zur VKOF. |
 | **Bildmodell** | Vortrainiertes Segmentierungsmodell **SlimSAM** (Apache-2.0) plus Entscheidungswälder, die an den Markierungen des Teams gelernt wurden. Am Laptop läuft alles im Browser. Handys haben für SAM zu wenig Arbeitsspeicher: dort rechnet SAM auf dem Vercel-Server (Funktion `/api/sam`, etwa 13 Sekunden), der Rest wieder auf dem Handy. |
+| **Mehrfachaufnahme** | Bis zu 6 Fotos (z. B. Vorder- und Rückseite), jedes einzeln ausgewertet und korrigierbar. Die VKOF wird über alle Fotos zusammengezählt, doppelt gewählte Regionen zählen nur einmal. |
 | **Ärztliche Kontrolle** | Markierung mit Pinsel, Zauberstab oder Polygon korrigieren und bestätigen. Die VKOF rechnet sich sofort neu. |
 | **Entscheidungsunterstützung** | Verbrennungszentrum (mit Kriterien und Zeitpunkt), Intensivstation, Volumentherapie, Débridement / Dusch-Débridement, präklinische Maßnahmen als Checkliste. |
 | **Kinder** | Lund und Browder für das **genaue Alter**, Kinder-Schwellen (Grad 2 ≥ 10 %, Grad 3 ≥ 5 %), Schätzgewicht nach APLS, Flüssigkeit nach Gewicht (präklinisch 10 ml/kg/h, Klinik Holliday-Segar plus 2–4 ml/kg/% VKOF), **kein ABSI**. |

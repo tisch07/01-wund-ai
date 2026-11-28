@@ -143,6 +143,16 @@
   .anleitung { margin: 0; padding-left: 20px; }
   .anleitung li { margin-bottom: 4px; }
   .foto-rahmen { position: relative; max-width: 640px; margin: 0 auto; }
+  /* Mehrere Fotos: Bildleiste */
+  .foto-liste { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 14px 0 4px; }
+  .foto-liste:empty { display: none; }
+  .foto-liste button { flex: none; position: relative; width: 76px; padding: 0; border: 2px solid var(--rand); border-radius: 8px; background: none; cursor: pointer; overflow: hidden; font: inherit; color: inherit; }
+  .foto-liste button img { display: block; width: 100%; height: 56px; object-fit: cover; }
+  .foto-liste button span { display: block; font-size: 0.72rem; line-height: 1.2; padding: 3px 2px; text-align: center; }
+  .foto-liste button[aria-pressed="true"] { border-color: var(--akzent); box-shadow: 0 0 0 1px var(--akzent); }
+  .foto-liste button.neu { display: flex; align-items: center; justify-content: center; min-height: 80px; border-style: dashed; color: var(--akzent); font-weight: 600; font-size: 0.8rem; }
+  .vkof-gesamt { border: 2px solid var(--akzent); border-radius: 10px; padding: 10px 12px; margin: 12px 0; }
+  .vkof-gesamt ul { margin: 6px 0 0; padding-left: 18px; }
   .foto-rahmen img { display: block; width: 100%; border-radius: 8px; }
   .foto-rahmen .hilfsrahmen { position: absolute; inset: 8%; border: 2px dashed rgba(255,255,255,0.9); border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,0,0,0.25); pointer-events: none; }
   .pruefung { list-style: none; margin: 14px 0 0; padding: 0; }
@@ -372,6 +382,8 @@
       <div class="knopfreihe">
         <button class="btn gross" id="btn-foto" type="button">Wunde fotografieren / Bild wählen</button>
       </div>
+      <p class="klein nur-voll" style="margin:6px 0 0">Mehrere Fotos möglich (bis 6), z. B. Vorder- und Rückseite oder verschiedene Regionen. Die VKOF wird über alle Fotos zusammengezählt.</p>
+      <div class="foto-liste" id="foto-liste" aria-label="Aufgenommene Fotos"></div>
       <input id="datei" type="file" accept="image/*" capture="environment" class="versteckt">
 
       <div id="foto-bereich" class="versteckt" style="margin-top:16px">
@@ -384,7 +396,8 @@
         <label class="bestaetigen"><input type="checkbox" id="vollstaendig"> Die ganze Wunde ist im Bild, mit etwas unverletzter Haut am Rand.</label>
         <label class="bestaetigen versteckt" id="trotzdem-zeile"><input type="checkbox" id="trotzdem"> Bild trotz Hinweisen verwenden</label>
         <div class="knopfreihe">
-          <button class="btn zweit" id="btn-neu" type="button">Neues Foto</button>
+          <button class="btn zweit" id="btn-neu" type="button">Dieses Foto ersetzen</button>
+          <button class="btn zweit" id="btn-entfernen" type="button">Dieses Foto entfernen</button>
         </div>
       </div>
       <div class="meldung versteckt" id="foto-meldung" role="status"></div>
@@ -413,6 +426,7 @@
         <p style="margin:0 0 6px">Feste Beispielbefunde zum Ansehen der Darstellung. Sie stammen nicht aus dem Foto.</p>
         <div class="knopfreihe" id="demo-knoepfe" style="margin-top:6px"></div>
       </div>
+      <div class="foto-liste" id="foto-liste-5" aria-label="Foto wählen"></div>
       <div id="profil-inhalt"></div>
     </div>
   </section>
@@ -713,17 +727,32 @@ const SCREENS = [
   { nr: 6, titel: 'Bericht' },
 ];
 let zustand;
+// Mehrfachaufnahme: Jedes Foto hat seine eigene Auswertung, Regionen, Korrektur und sein eigenes Tiefenprofil.
+// zustand.foto, zustand.mapping usw. zeigen immer auf das gerade gewählte Foto (zustand.aktiv),
+// so arbeiten Prüfung, Korrektur und Tiefenprofil unverändert mit „dem“ Foto.
+const MAX_FOTOS = 6;
+const FOTO_FELDER = ['foto', 'pruefung', 'vollstaendig', 'trotzdem', 'fotoRegionen', 'fotoSicht', 'mapping', 'mappingLaeuft', 'mappingFehler',
+  'mappingOriginal', 'mappingKorrigiert', 'mappingBestaetigt', 'befund', 'befundIstBeispiel', 'laeuft', 'fehler'];
+function leeresFoto() {
+  return { foto: null, pruefung: null, vollstaendig: false, trotzdem: false, fotoRegionen: null, fotoSicht: {}, mapping: null, mappingLaeuft: false,
+    mappingFehler: '', mappingOriginal: null, mappingKorrigiert: false, mappingBestaetigt: false, befund: null, befundIstBeispiel: false, laeuft: false, fehler: '' };
+}
 function neuerZustand() {
-  return {
+  const z = {
     screen: 1, weitester: 1,
     patient: { alter: '', geschlecht: '', unfallzeit: '', gewicht: '' },
     risiko: {},
-    regionen: new Set(), vkof: { anteil: {}, hand: '', grad3: '' }, fotoRegionen: null, fotoSicht: {}, mappingFehler: '', mappingOriginal: null, mappingKorrigiert: false, mappingBestaetigt: false,
-    foto: null, pruefung: null, vollstaendig: false, trotzdem: false,
+    regionen: new Set(), vkof: { anteil: {}, hand: '', grad3: '' },
     klinik: {},
-    befund: null, befundIstBeispiel: false, laeuft: false, fehler: '', mapping: null, mappingLaeuft: false,
+    fotos: [leeresFoto()], aktiv: 0,
   };
+  for (const k of FOTO_FELDER) {
+    Object.defineProperty(z, k, { enumerable: true, get() { return this.fotos[this.aktiv][k]; }, set(v) { this.fotos[this.aktiv][k] = v; } });
+  }
+  return z;
 }
+const aktivesFoto = () => zustand.fotos[zustand.aktiv];
+const fotosMitBild = () => zustand.fotos.filter((e) => e.foto);
 zustand = neuerZustand();
 
 const $ = (id) => document.getElementById(id);
@@ -771,13 +800,19 @@ function weiterSperre() {
   // Gibt einen Grund zurück, warum „Weiter“ noch nicht geht, sonst ''.
   switch (zustand.screen) {
     case 2: return zustand.regionen.size ? '' : 'Bitte mindestens eine Region wählen.';
-    case 3:
-      if (!zustand.foto) return 'Bitte ein Foto aufnehmen.';
-      if (!zustand.vollstaendig) return 'Bitte Vollständigkeit bestätigen.';
-      if (zustand.pruefung && zustand.pruefung.hinweise && !zustand.trotzdem) return 'Neues Foto oder „trotz Hinweisen verwenden“.';
-      // Schnellmodus geht direkt zum Bericht: erst wenn das Foto ausgewertet ist
-      if (SCHNELL && !zustand.mapping && !zustand.mappingFehler) return 'Foto wird noch ausgewertet …';
+    case 3: {
+      const fotos = fotosMitBild();
+      if (!fotos.length) return 'Bitte ein Foto aufnehmen.';
+      const mehr = fotos.length > 1, nr = (e) => (mehr ? `Foto ${zustand.fotos.indexOf(e) + 1}: ` : '');
+      for (const e of fotos) {
+        if (!e.vollstaendig) return nr(e) + 'Bitte Vollständigkeit bestätigen.';
+        if (e.pruefung && e.pruefung.hinweise && !e.trotzdem) return nr(e) + 'Neues Foto oder „trotz Hinweisen verwenden“.';
+        if (mehr && !fotoRegionenAktiv(e).length) return nr(e) + 'Bitte die Körperregion(en) wählen, die das Foto zeigt.';
+        // Schnellmodus geht direkt zum Bericht: erst wenn alle Fotos ausgewertet sind
+        if (SCHNELL && !e.mapping && !e.mappingFehler) return nr(e) + 'Foto wird noch ausgewertet …';
+      }
       return '';
+    }
     case 5: return zustand.befund ? '' : 'Noch kein Tiefenprofil vorhanden.';
     default: return '';
   }
@@ -799,8 +834,7 @@ function geheZu(nr) {
   if (nr === 3) zeigeFotoVkofAuto();
   if (nr === 5) zeigeProfilScreen();
   if (nr === 6) {
-    // Schnellmodus (Schritt 5 übersprungen): Profil ohne KI direkt aus der Foto-Auswertung
-    if (!zustand.befund && zustand.mapping && !zustand.befundIstBeispiel) lokaleAuswertung();
+    // Schnellmodus (Schritt 5 übersprungen): Profil ohne KI direkt aus der Foto-Auswertung (in fotoBerichtHTML, je Foto)
     zeigeBericht();
   }
   zeigeSchritte();
@@ -932,8 +966,58 @@ zeigeRegionen();
    ================================================================ */
 // Fotos werden für Anzeige und Bericht verkleinert; auf Handys stärker (weniger Arbeitsspeicher).
 const MAX_KANTE = typeof istMobilgeraet === 'function' && istMobilgeraet() ? 1200 : 1600;
-$('btn-foto').addEventListener('click', () => $('datei').click());
-$('btn-neu').addEventListener('click', () => { $('datei').value = ''; $('datei').click(); });
+// „Wunde fotografieren“ / „Weiteres Foto“ fügt ein Foto hinzu, „Dieses Foto ersetzen“ ersetzt das gewählte.
+let dateiZiel = 'neu';
+function fotoAufnehmen(ziel) { dateiZiel = ziel; $('datei').value = ''; $('datei').click(); }
+$('btn-foto').addEventListener('click', () => fotoAufnehmen(zustand.foto ? 'neu' : 'ersetzen'));
+$('btn-neu').addEventListener('click', () => fotoAufnehmen('ersetzen'));
+$('btn-entfernen').addEventListener('click', () => {
+  if (zustand.fotos.length <= 1) zustand.fotos = [leeresFoto()];
+  else zustand.fotos.splice(zustand.aktiv, 1);
+  zustand.aktiv = Math.max(0, Math.min(zustand.aktiv, zustand.fotos.length - 1));
+  fotoGewechselt();
+});
+// Bildleisten in Schritt 3 und 5: Foto wählen oder weiteres Foto aufnehmen
+document.addEventListener('click', (e) => {
+  const k = e.target.closest('[data-foto-wahl]');
+  if (!k) return;
+  if (k.dataset.fotoWahl === 'neu') return fotoAufnehmen('neu');
+  zustand.aktiv = Number(k.dataset.fotoWahl);
+  fotoGewechselt();
+});
+function fotoListeHTML(mitNeu) {
+  const fotos = zustand.fotos;
+  if (!fotos.some((e) => e.foto) || (fotos.length < 2 && !mitNeu)) return '';
+  return fotos.map((e, i) => {
+    const v = e.mapping ? fotoVkof(e.mapping, e) : null;
+    const zeile = !e.foto ? 'leer' : e.mappingFehler ? 'Fehler' : !e.mapping ? 'wird ausgewertet …' : v ? prozentText(v.vkof23 / 100, 1) : 'Region?';
+    return `<button type="button" data-foto-wahl="${i}" aria-pressed="${i === zustand.aktiv}" title="Foto ${i + 1} anzeigen">
+      ${e.foto ? `<img src="${e.foto}" alt="">` : ''}<span><strong>Foto ${i + 1}</strong><br>${esc(zeile)}</span></button>`;
+  }).join('') + (mitNeu && fotos.length < MAX_FOTOS ? '<button type="button" class="neu" data-foto-wahl="neu">+ Weiteres<br>Foto</button>' : '');
+}
+// Nach Wechsel, Hinzufügen oder Entfernen: Ansicht des gewählten Fotos herstellen
+function fotoGewechselt() {
+  KORR.rueck = []; KORR.poly = [];
+  const da = !!zustand.foto;
+  $('foto-bereich').classList.toggle('versteckt', !da);
+  if (da) {
+    $('foto-vorschau').src = zustand.foto;
+    $('vollstaendig').checked = !!zustand.vollstaendig; $('trotzdem').checked = !!zustand.trotzdem;
+    if (zustand.pruefung) zeigePruefung();
+  }
+  const anzahl = fotosMitBild().length;
+  $('btn-foto').textContent = !anzahl ? 'Wunde fotografieren / Bild wählen' : anzahl >= MAX_FOTOS ? `Höchstens ${MAX_FOTOS} Fotos` : '+ Weiteres Foto aufnehmen';
+  $('btn-foto').disabled = anzahl >= MAX_FOTOS;
+  $('btn-entfernen').classList.toggle('versteckt', anzahl < 2);
+  zeigeFotoListen();
+  zeigeFotoVkofAuto();
+  if (zustand.screen === 5) zeigeProfilScreen();
+  aktualisiereNav();
+}
+function zeigeFotoListen() {
+  $('foto-liste').innerHTML = fotoListeHTML(true);
+  $('foto-liste-5').innerHTML = fotoListeHTML(false);
+}
 $('vollstaendig').addEventListener('change', (e) => { zustand.vollstaendig = e.target.checked; aktualisiereNav(); });
 $('trotzdem').addEventListener('change', (e) => { zustand.trotzdem = e.target.checked; aktualisiereNav(); });
 
@@ -941,6 +1025,11 @@ $('datei').addEventListener('change', async (e) => {
   const datei = e.target.files && e.target.files[0];
   if (!datei) return;
   $('foto-meldung').classList.add('versteckt');
+  if (dateiZiel === 'neu' && zustand.foto && zustand.fotos.length < MAX_FOTOS) {
+    // Weiteres Foto: zeigt meist andere Regionen → Regionen hier selbst wählen (nicht doppelt zählen)
+    const e = leeresFoto(); e.fotoRegionen = new Set();
+    zustand.fotos.push(e); zustand.aktiv = zustand.fotos.length - 1;
+  }
   // Altes Ergebnis sofort verwerfen, damit nie ein Befund zum vorigen Foto angezeigt wird
   zustand.foto = null; zustand.befund = null; zustand.mapping = null; zustand.mappingFehler = ''; zustand.fehler = '';
   zeigeFotoVkofAuto(); aktualisiereNav();
@@ -951,17 +1040,14 @@ $('datei').addEventListener('change', async (e) => {
     zustand.vollstaendig = false; zustand.trotzdem = false;
     zustand.befund = null; zustand.befundIstBeispiel = false; zustand.mapping = null; zustand.fehler = ''; zustand.mappingFehler = '';
     $('vollstaendig').checked = false; $('trotzdem').checked = false;
-    $('foto-vorschau').src = dataUrl;
-    $('foto-bereich').classList.remove('versteckt');
-    $('btn-foto').textContent = 'Anderes Foto wählen';
-    zeigePruefung();
     // Auswertung sofort starten: VKOF wird automatisch aus dem Foto errechnet (Hauptziel der App)
     zustand.mappingOriginal = null; zustand.mappingKorrigiert = false; zustand.mappingBestaetigt = false;
+    fotoGewechselt();
     sorgeFuerMapping();
-    zeigeFotoVkofAuto();
-    if (zustand.screen === 5) zeigeProfilScreen();
-    aktualisiereNav();
   } catch {
+    // Leeres, gerade angelegtes Foto wieder entfernen
+    if (!zustand.foto && zustand.fotos.length > 1) { zustand.fotos.splice(zustand.aktiv, 1); zustand.aktiv = zustand.fotos.length - 1; }
+    fotoGewechselt();
     $('foto-meldung').textContent = 'Das Bild konnte nicht geöffnet werden. Bitte ein anderes Bild wählen.';
     $('foto-meldung').classList.remove('versteckt');
   }
@@ -1075,41 +1161,52 @@ zeigeKlinik();
    Screen 5 · Burn Depth Profiling
    ================================================================ */
 
+// Wertet alle Fotos nacheinander aus (eins nach dem anderen spart Arbeitsspeicher; das gewählte zuerst).
+let mappingLaeuftGerade = false;
 async function sorgeFuerMapping() {
-  if (!zustand.foto || zustand.mapping || zustand.mappingLaeuft || zustand.mappingFehler) return;
-  const foto = zustand.foto;
-  zustand.mappingLaeuft = true;
+  if (mappingLaeuftGerade) return;
+  const offen = (e) => e.foto && !e.mapping && !e.mappingFehler;
+  const e = offen(aktivesFoto()) ? aktivesFoto() : zustand.fotos.find(offen);
+  if (!e) return;
+  const foto = e.foto, z = zustand;
+  mappingLaeuftGerade = true; e.mappingLaeuft = true;
+  zeigeFotoListen();
   try {
     // Mit KI: Claude markiert, Kanten werden an Farbgrenzen angelegt. Ohne KI oder bei Fehler: Farbanalyse.
     let m = null;
     if (KI_VERFUEGBAR) { try { m = await kiSegmentierung(await ladeBild(foto)); } catch { m = null; } }
     if (!m) m = await berechneMapping(foto);
-    if (zustand.foto === foto) {
-      zustand.mapping = m;
+    if (e.foto === foto) {
+      e.mapping = m;
       // Vorschlag merken (für „Vorschlag wiederherstellen“); Korrekturstatus zurücksetzen
-      zustand.mappingOriginal = { k: m.klassen.slice(), b: m.koerper.slice() };
-      zustand.mappingKorrigiert = false; zustand.mappingBestaetigt = false; KORR.rueck = []; KORR.poly = [];
+      e.mappingOriginal = { k: m.klassen.slice(), b: m.koerper.slice() };
+      e.mappingKorrigiert = false; e.mappingBestaetigt = false;
+      if (e === aktivesFoto()) { KORR.rueck = []; KORR.poly = []; }
     }
-  } catch (e) {
+  } catch (err) {
     // Nicht endlos neu versuchen: Fehler merken und anzeigen
-    if (zustand.foto === foto) zustand.mappingFehler = (e && e.message) || 'Auswertung fehlgeschlagen';
+    if (e.foto === foto) e.mappingFehler = (err && err.message) || 'Auswertung fehlgeschlagen';
   }
-  zustand.mappingLaeuft = false;
-  if (zustand.foto !== foto) return;
-  if (zustand.screen === 5) zeigeProfilScreen();
+  e.mappingLaeuft = false; mappingLaeuftGerade = false;
+  if (z !== zustand) return; // inzwischen „Neue Erfassung“
+  zeigeFotoListen();
+  if (e === aktivesFoto() && zustand.screen === 5) zeigeProfilScreen();
   zeigeFotoVkofAuto();
+  if (zustand.screen === 6) zeigeBericht();
   aktualisiereNav(); // Schnellmodus: „Zum Bericht“ erst nach der Auswertung
+  sorgeFuerMapping(); // nächstes Foto
 }
 
 // Screen 3: automatisch errechnete VKOF direkt unter dem Foto
 function zeigeFotoVkofAuto() {
   const ziel = $('foto-vkof-auto');
   if (!zustand.foto) { ziel.innerHTML = ''; return; }
-  if (zustand.mappingFehler) { ziel.innerHTML = `<div class="meldung">Automatische Auswertung fehlgeschlagen (${esc(zustand.mappingFehler)}).</div>`; return; }
+  const gesamt = fotosMitBild().length > 1 ? gesamtVkofHTML() : '';
+  if (zustand.mappingFehler) { ziel.innerHTML = gesamt + `<div class="meldung">Automatische Auswertung fehlgeschlagen (${esc(zustand.mappingFehler)}).</div>`; return; }
   const m = zustand.mapping;
-  if (!m) { ziel.innerHTML = `<div class="meldung">Die verbrannte Körperoberfläche wird automatisch aus dem Foto errechnet …${MAPPING.modellSam ? ' (Bildanalyse mit dem vortrainierten Modell SAM, etwa 10 Sekunden)' : ''}</div>`; return; }
-  ziel.innerHTML = `
-    <h3>Automatisch erkannte Verbrennungsareale</h3>
+  if (!m) { ziel.innerHTML = gesamt + `<div class="meldung">Die verbrannte Körperoberfläche wird automatisch aus dem Foto errechnet …${MAPPING.modellSam ? ' (Bildanalyse mit dem vortrainierten Modell SAM, etwa 10 Sekunden)' : ''}</div>`; return; }
+  ziel.innerHTML = gesamt + `
+    <h3>Automatisch erkannte Verbrennungsareale${fotosMitBild().length > 1 ? ` · Foto ${zustand.aktiv + 1}` : ''}</h3>
     <div class="karte-tiefen mapping">
       <img src="${zustand.foto}" alt="Foto mit automatischer Markierung">
       ${m.koerperOverlay ? `<img class="overlay" src="${m.koerperOverlay}" alt="">` : ''}${m.gefunden ? `<img class="overlay" src="${m.overlay}" alt="">` : ''}
@@ -1148,21 +1245,22 @@ const prozentText = (x, stellen = 0) => (Math.round(x * 100 * 10 ** stellen) / 1
 
 /* ---------- Fläche im Foto → Körperoberfläche (spec.md Abschnitt 3g, ENTWURF) ---------- */
 // Welche Regionen zeigt das Foto? Standard: alle in Schritt 2 gewählten Regionen.
-function fotoRegionenAktiv() {
+// Weitere Fotos starten ohne Regionen (siehe Mehrfachaufnahme).
+function fotoRegionenAktiv(e = aktivesFoto()) {
   const alle = Object.keys(REGIONEN);
-  const wahl = zustand.fotoRegionen ? zustand.fotoRegionen : zustand.regionen;
+  const wahl = e.fotoRegionen ? e.fotoRegionen : zustand.regionen;
   return alle.filter((id) => wahl.has(id));
 }
-function fotoSichtFuer(id) {
-  return zustand.fotoSicht[id] || (VORGABEN.vkof.einseitigeRegionen.includes(id) ? 'ganz' : 'seite');
+function fotoSichtFuer(id, e = aktivesFoto()) {
+  return e.fotoSicht[id] || (VORGABEN.vkof.einseitigeRegionen.includes(id) ? 'ganz' : 'seite');
 }
-function fotoVkof(m) {
-  const regionen = fotoRegionenAktiv();
+function fotoVkof(m, e = aktivesFoto()) {
+  const regionen = fotoRegionenAktiv(e);
   if (!regionen.length || !m || !m.flaecheJeKlasse) return null;
   const tabelle = vkofRegionen(vkofAltersgruppe(zustand.patient.alter));
   // Das Foto kann mehrere Regionen zeigen: sichtbare Körperoberfläche = Summe der sichtbaren Teile
   const teile = regionen.map((id) => {
-    const sicht = fotoSichtFuer(id), faktor = sicht === 'ganz' ? 1 : VORGABEN.vkof.eineSeite;
+    const sicht = fotoSichtFuer(id, e), faktor = sicht === 'ganz' ? 1 : VORGABEN.vkof.eineSeite;
     return { id, pct: tabelle[id], sicht, faktor, sichtbar: tabelle[id] * faktor };
   });
   const sichtbar = teile.reduce((s, t) => s + t.sichtbar, 0); // sichtbare Körperoberfläche im Foto, in % der gesamten KOF
@@ -1178,11 +1276,56 @@ function fotoVkof(m) {
   }
   return { regionen, teile, sichtbar, anteil1: g1, anteil23, anteil3: g3, vkof23: anteil23 * sichtbar, vkof3: g3 * sichtbar, kof1: g1 * sichtbar, spanneAlle, spanne23 };
 }
+/* ---------- Mehrere Fotos → Gesamt-VKOF (spec.md Abschnitt 3m, ENTWURF) ----------
+   Jedes Foto trägt seinen verbrannten Anteil × seine sichtbare Körperoberfläche bei; die Beiträge werden addiert.
+   Zeigen mehrere Fotos dieselbe Region zusammen mehr als einmal (z. B. zweimal „rundum“), werden ihre Beiträge
+   für diese Region anteilig gekürzt, damit keine Fläche doppelt zählt. */
+function gesamtVkof() {
+  const liste = zustand.fotos.map((e, i) => ({ e, nr: i + 1, v: e.mapping && !e.befundIstBeispiel ? fotoVkof(e.mapping, e) : null }))
+    .filter((x) => x.e.foto);
+  const fertig = liste.filter((x) => x.v);
+  if (!fertig.length) return null;
+  const summeFaktor = {};
+  for (const { v } of fertig) for (const t of v.teile) summeFaktor[t.id] = (summeFaktor[t.id] || 0) + t.faktor;
+  const doppelt = Object.keys(summeFaktor).filter((id) => summeFaktor[id] > 1 + 1e-9);
+  const g = { vkof23: 0, vkof3: 0, kof1: 0, spanne23: [0, 0], spanneAlle: [0, 0], mitSpanne: true, fotos: [], doppelt, offen: liste.length - fertig.length, anzahl: liste.length };
+  for (const x of fertig) {
+    const { v } = x;
+    // Anteil der sichtbaren Fläche, der nach dem Kürzen doppelter Regionen zählt
+    const zaehlt = v.sichtbar ? v.teile.reduce((s, t) => s + t.sichtbar / Math.max(1, summeFaktor[t.id]), 0) / v.sichtbar : 0;
+    const beitrag = { nr: x.nr, v, zaehlt, vkof23: v.vkof23 * zaehlt, bestaetigt: x.e.mappingBestaetigt, gefunden: x.e.mapping.gefunden };
+    g.fotos.push(beitrag);
+    g.vkof23 += beitrag.vkof23; g.vkof3 += v.vkof3 * zaehlt; g.kof1 += v.kof1 * zaehlt;
+    if (v.spanne23 && v.spanneAlle) {
+      g.spanne23[0] += v.spanne23[0] * zaehlt; g.spanne23[1] += v.spanne23[1] * zaehlt;
+      g.spanneAlle[0] += v.spanneAlle[0] * zaehlt; g.spanneAlle[1] += v.spanneAlle[1] * zaehlt;
+    } else g.mitSpanne = false;
+  }
+  if (!g.mitSpanne) { g.spanne23 = null; g.spanneAlle = null; }
+  g.gefunden = g.fotos.some((b) => b.gefunden);
+  g.alleBestaetigt = g.fotos.every((b) => b.bestaetigt);
+  g.bestaetigtAnzahl = g.fotos.filter((b) => b.bestaetigt).length;
+  return g;
+}
+function gesamtRegionenText(g) {
+  return g.fotos.map((b) => (g.anzahl > 1 ? `Foto ${b.nr}: ` : '') + fotoRegionenText(b.v)).join('; ');
+}
+function gesamtVkofHTML() {
+  const g = gesamtVkof();
+  if (!g) return '';
+  return `<div class="vkof-gesamt">
+    <div class="vkof-gross" style="margin:0"><span class="vkof-zahl">${prozentText(g.vkof23 / 100, 1)}</span><span class="vkof-text">VKOF (Grad 2–3) aus allen ${g.anzahl} Fotos zusammen${g.spanne23 ? `<br><span style="font-weight:400;font-size:0.9rem">Spanne ${prozentText(g.spanne23[0] / 100, 1)} bis ${prozentText(g.spanne23[1] / 100, 1)}</span>` : ''}</span></div>
+    <ul class="klein">${g.fotos.map((b) => `<li>Foto ${b.nr} (${esc(fotoRegionenText(b.v))}): ${prozentText(b.vkof23 / 100, 1)}${b.zaehlt < 0.999 ? ' (doppelte Region anteilig gekürzt)' : ''}${b.bestaetigt ? ' · bestätigt' : ''}</li>`).join('')}</ul>
+    ${g.offen ? `<p class="klein" style="margin:4px 0 0">${g.offen} Foto(s) noch nicht ausgewertet oder ohne Region – fehlen in der Summe.</p>` : ''}
+    ${g.doppelt.length ? `<p class="klein" style="margin:4px 0 0"><strong>Achtung:</strong> ${esc(g.doppelt.map((id) => REGIONEN[id]).join(', '))} ist auf mehreren Fotos zusammen mehr als einmal gewählt. Bitte je Foto „eine Seite“ wählen (z. B. Vorder- und Rückseite), sonst wird gekürzt.</p>` : ''}
+  </div>`;
+}
 function fotoRegionenText(v) {
   return v.teile.map((t) => `${REGIONEN[t.id]} ${t.faktor < 1 ? 'eine Seite' : 'ganz'}`).join(', ');
 }
 function fotoVkofHTML(m, ort = 's5') {
   const v = fotoVkof(m);
+  const mehr = fotosMitBild().length > 1, dieses = mehr ? `Foto ${zustand.aktiv + 1}` : 'das Foto';
   const wahl = new Set(fotoRegionenAktiv());
   const regionChips = Object.keys(REGIONEN).map((id) => `<label><input type="checkbox" data-fv-region="${id}" ${wahl.has(id) ? 'checked' : ''}><span>${esc(REGIONEN[id])}</span></label>`).join('');
   const sichtZeilen = [...wahl].map((id) => { const s = fotoSichtFuer(id); return `
@@ -1192,15 +1335,15 @@ function fotoVkofHTML(m, ort = 's5') {
           <label><input type="radio" name="fv-${ort}-${id}" data-fv-sicht="${id}" value="ganz" ${s === 'ganz' ? 'checked' : ''}><span>rundum / ganz</span></label>
         </span></div>`; }).join('');
   const auswahl = `
-    <details class="fv-auswahl" ${v ? '' : 'open'}><summary>Welche Körperregionen zeigt das Foto? <span class="klein">(${v ? esc(fotoRegionenText(v)) : 'bitte wählen'})</span></summary>
+    <details class="fv-auswahl" ${v ? '' : 'open'}><summary>Welche Körperregionen zeigt ${dieses}? <span class="klein">(${v ? esc(fotoRegionenText(v)) : 'bitte wählen'})</span></summary>
       <div class="chips" style="margin-top:8px">${regionChips}</div>
       ${sichtZeilen ? `<p class="klein" style="margin:10px 0 4px">Wie viel der Region ist auf dem Foto zu sehen?</p>${sichtZeilen}` : ''}
     </details>`;
   if (!v) return `<h3>Fläche im Foto → Körperoberfläche</h3>${auswahl}<p class="meldung">Bitte die Körperregion(en) wählen, die das Foto zeigt. Dann wird die VKOF automatisch errechnet.</p>`;
   const hinweisOrt = ort === 's3' ? 'in Schritt 5 prüfen, korrigieren und bestätigen' : 'oben prüfen, korrigieren und bestätigen';
   return `
-    <h3>Automatisch errechnete VKOF aus dem Foto</h3>
-    <div class="vkof-gross"><span class="vkof-zahl">${prozentText(v.vkof23 / 100, 1)}</span><span class="vkof-text">verbrannte Körperoberfläche (Grad 2–3), automatisch aus dem Foto${v.spanne23 ? `<br><span style="font-weight:400;font-size:0.9rem">Spanne ${prozentText(v.spanne23[0] / 100, 1)} bis ${prozentText(v.spanne23[1] / 100, 1)}</span>` : ''}</span></div>
+    <h3>Automatisch errechnete VKOF aus ${mehr ? dieses : 'dem Foto'}</h3>
+    <div class="vkof-gross"><span class="vkof-zahl">${prozentText(v.vkof23 / 100, 1)}</span><span class="vkof-text">verbrannte Körperoberfläche (Grad 2–3), automatisch aus ${mehr ? dieses + ' (Summe aller Fotos oben)' : 'dem Foto'}${v.spanne23 ? `<br><span style="font-weight:400;font-size:0.9rem">Spanne ${prozentText(v.spanne23[0] / 100, 1)} bis ${prozentText(v.spanne23[1] / 100, 1)}</span>` : ''}</span></div>
     ${auswahl}
     <div class="info nur-voll" style="margin-top:8px">
       <span class="${zustand.mappingBestaetigt ? 'bestaetigt' : 'klein'}">Grundlage: ${zustand.mappingBestaetigt ? 'ärztlich geprüfte und bestätigte Markierung' : (zustand.mappingKorrigiert ? 'korrigierte Markierung, noch nicht bestätigt' : 'Vorschlag der App – bitte ' + hinweisOrt)}</span><br>
@@ -1568,6 +1711,7 @@ function befundHTML(befund, istBeispiel) {
 
 function zeigeProfilScreen() {
   sorgeFuerMapping();
+  zeigeFotoListen();
   if (zustand.befund) {
     wendeKlinikAn(zustand.befund);
     $('profil-inhalt').innerHTML = befundHTML(zustand.befund, zustand.befundIstBeispiel);
@@ -1631,8 +1775,15 @@ function lokaleAuswertung() {
   zustand.befundIstBeispiel = false;
 }
 
+// Führt fn mit Foto e als gewähltem Foto aus (für Ergebnisse, die erst nach einem Fotowechsel ankommen)
+function mitFoto(e, fn) {
+  const i = zustand.fotos.indexOf(e);
+  if (i < 0) return;
+  const vorher = zustand.aktiv; zustand.aktiv = i;
+  try { fn(); } finally { zustand.aktiv = vorher; }
+}
 async function starteAuswertung() {
-  const foto = zustand.foto;
+  const foto = zustand.foto, e = aktivesFoto();
   zustand.laeuft = true; zustand.fehler = '';
   zeigeProfilScreen();
   try {
@@ -1649,19 +1800,21 @@ async function starteAuswertung() {
     });
     const daten = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(daten.fehler || 'Die Auswertung ist fehlgeschlagen.');
-    if (zustand.foto !== foto) return; // Foto wurde inzwischen gewechselt
-    zustand.befund = daten; zustand.befundIstBeispiel = false;
-  } catch (e) {
-    const text = e.message || 'Die Auswertung ist fehlgeschlagen.';
-    if (zustand.mapping && zustand.foto === foto) {
+    if (e.foto !== foto) return; // Foto wurde inzwischen ersetzt
+    e.befund = daten; e.befundIstBeispiel = false;
+  } catch (err) {
+    const text = err.message || 'Die Auswertung ist fehlgeschlagen.';
+    if (e.mapping && e.foto === foto) {
       // Ersatzweise ohne KI auswerten
-      lokaleAuswertung();
-      zustand.befund.unsicherheiten.unshift(`KI-Auswertung nicht möglich (${text}). Ersatzweise Farbanalyse ohne KI.`);
+      mitFoto(e, () => {
+        lokaleAuswertung();
+        zustand.befund.unsicherheiten.unshift(`KI-Auswertung nicht möglich (${text}). Ersatzweise Farbanalyse ohne KI.`);
+      });
     } else {
-      zustand.fehler = text;
+      e.fehler = text;
     }
   } finally {
-    zustand.laeuft = false;
+    e.laeuft = false;
   }
   if (zustand.screen === 5) zeigeProfilScreen();
 }
@@ -1685,9 +1838,11 @@ const pz = (x) => (Math.round(x * 10) / 10).toLocaleString('de-DE') + ' %';
 
 // VKOF ausschließlich automatisch aus der Bildauswertung (Anweisung der Teamleitung).
 function cdssVkof() {
-  const f = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null;
-  const haupt = f && zustand.mapping.gefunden ? { wert: f.vkof23, spanne: f.spanne23, foto: true,
-    quelle: `automatisch aus dem Foto errechnet (${fotoRegionenText(f)}); ${zustand.mappingBestaetigt ? 'Markierung ärztlich bestätigt' : 'Markierung NICHT ärztlich bestätigt'}` } : null;
+  const f = gesamtVkof();
+  const bestaetigt = !f ? '' : f.alleBestaetigt ? (f.anzahl > 1 ? 'Markierung auf allen Fotos ärztlich bestätigt' : 'Markierung ärztlich bestätigt')
+    : f.anzahl > 1 ? `Markierung auf ${f.bestaetigtAnzahl} von ${f.fotos.length} Fotos ärztlich bestätigt` : 'Markierung NICHT ärztlich bestätigt';
+  const haupt = f && f.gefunden ? { wert: f.vkof23, spanne: f.spanne23, foto: true,
+    quelle: `automatisch aus ${f.anzahl > 1 ? f.anzahl + ' Fotos' : 'dem Foto'} errechnet (${gesamtRegionenText(f)}); ${bestaetigt}` } : null;
   const g3 = haupt ? Math.min(f.vkof3, haupt.wert) : null;
   const klinikTief = klinikHat('wundgrund', 'nekrotisch') || klinikHat('oberflaeche', 'lederartig') || klinikHat('rekapillarisierung', 'fehlend') || klinikHat('sensibilitaet', 'aufgehoben');
   // Vollschichtige Anteile: im Foto drittgradig markiert oder klinische Zeichen; sonst unklar
@@ -1823,7 +1978,8 @@ function cdssAuswerten() {
   }
 
   // --- Débridement / Dusch-Débridement ---
-  const b = zustand.befund, tief = d.vollschicht === true || (b && b.profil && (b.profil.grad2b || 0) + (b.profil.grad3 || 0) >= 0.5);
+  // Tiefes Profil auf irgendeinem Foto zählt
+  const tief = d.vollschicht === true || zustand.fotos.some((e) => e.befund && e.befund.profil && (e.befund.profil.grad2b || 0) + (e.befund.profil.grad3 || 0) >= 0.5);
   const deb = { punkte: [] };
   if (ja.length || pruefen.length) {
     deb.titel = 'Wundreinigung und Débridement im Zentrum';
@@ -1869,13 +2025,14 @@ function cdssHTML(c) {
   let vkofBlock;
   if (d.haupt) {
     vkofBlock = `
-      <div class="vkof-gross"><span class="vkof-zahl">${pz(d.haupt.wert)}</span><span class="vkof-text">verbrannte Körperoberfläche (Grad 2–3), automatisch aus dem Foto</span></div>
+      <div class="vkof-gross"><span class="vkof-zahl">${pz(d.haupt.wert)}</span><span class="vkof-text">verbrannte Körperoberfläche (Grad 2–3), automatisch aus ${d.foto && d.foto.anzahl > 1 ? d.foto.anzahl + ' Fotos zusammen' : 'dem Foto'}</span></div>
       <p class="klein" style="margin:4px 0 0">Grundlage: ${esc(d.haupt.quelle)}${d.haupt.spanne ? ` · Spanne ${pz(d.haupt.spanne[0])} bis ${pz(d.haupt.spanne[1])}` : ''}</p>
       <p style="margin:6px 0 0">Davon im Foto drittgradig markiert: <strong>etwa ${pz(d.g3)}</strong> <span class="klein">(Grad 3 wird im Foto oft unterschätzt)</span>${d.klinikTief ? ' <span class="klein">– klinische Zeichen sprechen für vollschichtige Anteile</span>' : ''}</p>
-      ${zustand.mappingBestaetigt ? '' : '<p class="meldung" style="margin-top:6px"><strong>Die Markierung ist noch nicht ärztlich bestätigt (Schritt 5).</strong></p>'}`;
+      ${d.foto && d.foto.alleBestaetigt ? '' : `<p class="meldung" style="margin-top:6px"><strong>Die Markierung ist ${d.foto && d.foto.anzahl > 1 ? 'nicht auf allen Fotos' : 'noch nicht'} ärztlich bestätigt (Schritt 5).</strong></p>`}`;
   } else {
-    const grund = !zustand.foto ? 'kein Foto hochgeladen' : !zustand.mapping ? 'Foto noch nicht ausgewertet'
-      : !zustand.mapping.gefunden ? 'im Foto keine Verbrennung erkannt' : 'keine Körperregion gewählt';
+    const fotos = fotosMitBild();
+    const grund = !fotos.length ? 'kein Foto hochgeladen' : !fotos.some((e) => e.mapping) ? 'Foto noch nicht ausgewertet'
+      : d.foto && !d.foto.gefunden ? 'im Foto keine Verbrennung erkannt' : 'keine Körperregion gewählt';
     vkofBlock = `<div class="vkof-gross"><span class="vkof-zahl">?</span><span class="vkof-text">VKOF konnte nicht aus dem Foto errechnet werden (${esc(grund)}). Ohne VKOF sind die Empfehlungen unvollständig.</span></div>`;
   }
   // ABSI
@@ -1920,25 +2077,50 @@ function cdssHTML(c) {
 /* ================================================================
    Bericht
    ================================================================ */
-function zeigeBericht() {
-  const p = zustand.patient;
+// Bericht-Teil für das gerade gewählte Foto (wird für jedes Foto einzeln aufgerufen)
+function fotoBerichtHTML(mehr) {
+  // Ohne KI kann das Tiefenprofil direkt aus der Markierung berechnet werden
+  if (!zustand.befund && zustand.mapping && !zustand.befundIstBeispiel && (KI_VERFUEGBAR === false || SCHNELL)) lokaleAuswertung();
   const b = zustand.befund;
   wendeKlinikAn(b);
-  const zeit = p.unfallzeit ? new Date(p.unfallzeit).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ` (${seitUnfallText()})` : 'nicht angegeben';
   const pr = zustand.pruefung;
   const pruefText = pr ? pr.punkte.map((x) => (x.ok ? '✓ ' : '! ') + x.titel).join(', ') + (zustand.vollstaendig ? ', ✓ Vollständigkeit bestätigt' : '') + (pr.hinweise && zustand.trotzdem ? ' – trotz Hinweisen verwendet' : '') : 'kein Foto';
-  let profilText = 'kein Tiefenprofil';
+  let profilText = mehr && !b ? 'kein Tiefenprofil (Foto in Schritt 5 ansehen)' : 'kein Tiefenprofil';
   if (b && b.beurteilbar && b.profil) {
     profilText = VORGABEN.schichten.map((s) => `${s.klasse}: etwa ${Math.round((b.profil[s.id] || 0) * 100)} %`).join(' · ');
   } else if (b) profilText = VORGABEN.nichtBeurteilbar;
   const k = b && b.profil ? korridor(b.profil) : null;
+  const v = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null;
+  return `
+    ${mehr ? `<h3 class="abschnitt-foto">Foto ${zustand.aktiv + 1}${v ? ' · ' + esc(fotoRegionenText(v)) + ' · VKOF etwa ' + prozentText(v.vkof23 / 100, 1) : ''}</h3>` : '<h3 class="abschnitt-foto">Fotoauswertung (ergänzend)</h3>'}
+    ${b ? '<ul class="aussagen" style="margin-top:10px">' + aussagenFuer(b).map((s) => `<li>${esc(s)}</li>`).join('') + '</ul>' : ''}
+    ${zustand.foto ? `<img class="bericht-foto" src="${zustand.foto}" alt="Aufgenommenes Foto${mehr ? ' ' + (zustand.aktiv + 1) : ''}">` : ''}
+    <p class="klein">Bildprüfung: ${esc(pruefText)}</p>
+    ${zustand.mapping && !zustand.befundIstBeispiel && b && b.beurteilbar ? mappingKarteHTML(zustand.mapping, false) : ''}
+    <h3>Burn Depth Profiling${mehr ? ` · Foto ${zustand.aktiv + 1}` : ''}</h3>
+    <p style="margin:0">${esc(profilText)}</p>
+    ${k ? `<p style="margin:6px 0 0">Diagnostischer Tiefenkorridor: ${esc(VORGABEN.schichten[k.von].klasse)}${k.bis !== k.von ? ' bis ' + esc(VORGABEN.schichten[k.bis].klasse) : ''} <span class="klein">(vorläufige Regel)</span></p>` : ''}
+    ${b ? listenHTML(b) : ''}`;
+}
+function alleFotosBerichtHTML() {
+  const vorher = zustand.aktiv, indizes = zustand.fotos.map((e, i) => (e.foto ? i : -1)).filter((i) => i >= 0);
+  if (!indizes.length) return fotoBerichtHTML(false);
+  const mehr = indizes.length > 1;
+  let h = '';
+  try { for (const i of indizes) { zustand.aktiv = i; h += fotoBerichtHTML(mehr); } } finally { zustand.aktiv = vorher; }
+  return h;
+}
+function zeigeBericht() {
+  const p = zustand.patient;
+  const zeit = p.unfallzeit ? new Date(p.unfallzeit).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ` (${seitUnfallText()})` : 'nicht angegeben';
+  const beispiel = zustand.fotos.some((e) => e.befundIstBeispiel);
 
   $('bericht').innerHTML = `
     <div class="bericht-kopf">
       <h2 id="t6">Burn Assessment Report</h2>
       <span class="klein">Erstellt: ${new Date().toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</span>
     </div>
-    ${zustand.befundIstBeispiel ? '<span class="beispiel-marke">ENTHÄLT BEISPIELDATEN · Tiefenprofil nicht aus dem Foto berechnet</span>' : ''}
+    ${beispiel ? '<span class="beispiel-marke">ENTHÄLT BEISPIELDATEN · Tiefenprofil nicht aus dem Foto berechnet</span>' : ''}
     ${cdssHTML(cdssAuswerten())}
     <div class="nur-voll">
     <h3>Patient</h3>
@@ -1952,19 +2134,18 @@ function zeigeBericht() {
     <h3>Körperregion(en)</h3>
     <p style="margin:0">${esc(regionenText().join(', ') || 'nicht angegeben')}</p>
     <h3>Verbrannte Körperoberfläche (VKOF, Grad 2–3) · automatisch aus dem Foto</h3>
-    <p style="margin:0">${(() => { const v = zustand.mapping && !zustand.befundIstBeispiel ? fotoVkof(zustand.mapping) : null; return v ? esc('Automatisch aus dem Foto (' + fotoRegionenText(v) + '; ' + (zustand.mappingBestaetigt ? 'ärztlich bestätigte Markierung' : 'NICHT bestätigter Vorschlag der App') + '): Grad 2–3 (VKOF) etwa ' + prozentText(v.vkof23 / 100, 1) + ', davon drittgradig etwa ' + prozentText(v.vkof3 / 100, 1) + '; Grad 1 etwa ' + prozentText(v.kof1 / 100, 1)) : 'nicht errechnet (kein ausgewertetes Foto oder keine Region gewählt)'; })()}</p>
+    <p style="margin:0">${(() => {
+      const g = gesamtVkof();
+      if (!g) return 'nicht errechnet (kein ausgewertetes Foto oder keine Region gewählt)';
+      const best = g.alleBestaetigt ? 'ärztlich bestätigte Markierung' : g.anzahl > 1 ? `Markierung auf ${g.bestaetigtAnzahl} von ${g.fotos.length} Fotos bestätigt` : 'NICHT bestätigter Vorschlag der App';
+      return esc(`Automatisch aus ${g.anzahl > 1 ? g.anzahl + ' Fotos zusammen' : 'dem Foto'} (${gesamtRegionenText(g)}; ${best}): Grad 2–3 (VKOF) etwa ${prozentText(g.vkof23 / 100, 1)}, davon drittgradig etwa ${prozentText(g.vkof3 / 100, 1)}; Grad 1 etwa ${prozentText(g.kof1 / 100, 1)}`)
+        + (g.offen ? esc(` · ${g.offen} Foto(s) ohne Auswertung oder Region nicht enthalten`) : '')
+        + (g.doppelt.length ? esc(` · ${g.doppelt.map((id) => REGIONEN[id]).join(', ')} auf mehreren Fotos: anteilig gekürzt`) : '');
+    })()}</p>
     <p class="klein" style="margin:4px 0 0">${VORGABEN.vkof.hinweise.map(esc).join(' ')}</p>
-    <h3 class="abschnitt-foto">Fotoauswertung (ergänzend)</h3>
-    ${b ? '<ul class="aussagen" style="margin-top:10px">' + aussagenFuer(b).map((s) => `<li>${esc(s)}</li>`).join('') + '</ul>' : ''}
-    ${zustand.foto ? `<img class="bericht-foto" src="${zustand.foto}" alt="Aufgenommenes Foto">` : ''}
-    <p class="klein">Bildprüfung: ${esc(pruefText)}</p>
-    ${zustand.mapping && !zustand.befundIstBeispiel && b && b.beurteilbar ? mappingKarteHTML(zustand.mapping, false) : ''}
     <h3>Klinische Befundmatrix</h3>
     <dl>${VORGABEN.klinik.map((m) => `<dt>${esc(m.name)}</dt><dd>${esc(klinikText(m.id, 'nicht angegeben'))}</dd>`).join('')}</dl>
-    <h3>Burn Depth Profiling</h3>
-    <p style="margin:0">${esc(profilText)}</p>
-    ${k ? `<p style="margin:6px 0 0">Diagnostischer Tiefenkorridor: ${esc(VORGABEN.schichten[k.von].klasse)}${k.bis !== k.von ? ' bis ' + esc(VORGABEN.schichten[k.bis].klasse) : ''} <span class="klein">(vorläufige Regel)</span></p>` : ''}
-    ${b ? listenHTML(b) : ''}
+    ${alleFotosBerichtHTML()}
     </div>
     <p class="klein" style="margin-top:18px">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung. Keine Daten werden gespeichert.</p>`;
 }
@@ -1983,7 +2164,7 @@ $('btn-neustart').addEventListener('click', () => {
   document.querySelectorAll('#risiko-felder input').forEach((i) => { i.checked = false; });
   document.querySelectorAll('#geschlecht input').forEach((i) => { i.checked = false; });
   $('klinik-form').reset(); zeigeKlinik();
-  $('datei').value = ''; $('foto-bereich').classList.add('versteckt'); $('foto-vkof-auto').innerHTML = ''; $('btn-foto').textContent = 'Wunde fotografieren / Bild wählen';
+  $('datei').value = ''; $('foto-meldung').classList.add('versteckt'); fotoGewechselt();
   zeigeRegionen();
   geheZu(1);
 });

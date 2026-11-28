@@ -139,6 +139,16 @@ Grad 1 zählt nicht. Rumpf vorne, Rücken, Gesäß und Genitalbereich gelten sta
 
 Zwischen den Spalten wird nach dem **genauen Alter linear gemittelt** (4 Jahre: Kopf mit Hals 16 % statt 19 %).
 
+**Mehrere Fotos (Mehrfachaufnahme, spec.md 3m):** bis zu 6 Fotos, jedes mit eigener Auswertung. `zustand.fotos` hält je Foto Bild, Prüfung, Regionen, Markierung, Korrektur und Tiefenprofil. `zustand.foto`, `zustand.mapping` usw. sind Zugriffe auf das gewählte Foto (`zustand.aktiv`), deshalb laufen Prüfung, Korrektur und Tiefenprofil unverändert. Die Fotos werden nacheinander ausgewertet (`sorgeFuerMapping`, das gewählte zuerst), damit nie zwei SAM-Rechnungen gleichzeitig Speicher belegen.
+
+```
+Gesamt-VKOF = Σ  VKOF des Fotos × Anteil, der zählt
+              Fotos
+Anteil, der zählt = Σ (sichtbare KOF der Region / max(1, Summe der Sichtfaktoren dieser Region über alle Fotos)) / sichtbare KOF des Fotos
+```
+
+Beispiel: Rumpf vorne auf Foto 1 „ganz“ und auf Foto 2 nochmal „ganz“ → Summe 2 → jedes Foto zählt für den Rumpf zur Hälfte. Arm rechts auf Foto 1 „eine Seite“ und auf Foto 2 „eine Seite“ → Summe 1 → nichts wird gekürzt (`gesamtVkof()` in `index.html`).
+
 ## Tiefenprofil
 
 Das Foto liefert eine Wahrscheinlichkeit je Schicht (Grad 1, 2a, 2b, 3). Jede klinische Angabe hat einen **Passungsfaktor** je Schicht ([spec.md 3c](../spec.md)). Profil = Foto × Produkt der Faktoren, jeder Faktor gedämpft mit Exponent 0,5, dann auf 100 % normiert, keine Schicht unter 1 %. Bei **mehreren Angaben zu einem Merkmal** zählt je Schicht der höchste Faktor. Korridor: alle Schichten ≥ 10 %.

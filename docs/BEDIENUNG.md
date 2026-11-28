@@ -99,6 +99,14 @@ Darunter erscheinen:
 - **„Welche Körperregionen zeigt das Foto?“**: hier lässt sich die Auswahl aus Schritt 2 anpassen und je Region zwischen „eine Seite“ (zählt halb) und „rundum / ganz“ wählen;
 - im vollständigen Modus der Rechenweg, zum Beispiel *23 % der sichtbaren Körperfläche sind Grad 2–3 × 3,5 % Körperoberfläche sichtbar (Arm rechts 7 % × ½)*.
 
+**Mehrere Fotos (Mehrfachaufnahme):** Mit **„+ Weiteres Foto aufnehmen“** kommen bis zu 6 Fotos dazu, z. B. Vorder- und Rückseite oder Arm und Rumpf. Oben erscheint eine **Bildleiste**: antippen wechselt das Foto, darunter stehen je Foto die VKOF. „Dieses Foto ersetzen“ und „Dieses Foto entfernen“ betreffen nur das gewählte Foto.
+
+- Für jedes weitere Foto unter **„Welche Körperregionen zeigt Foto 2?“** die Regionen wählen. Ohne Region geht es nicht weiter.
+- Die **Gesamt-VKOF aus allen Fotos** steht im blau umrandeten Kasten, mit dem Beitrag jedes Fotos.
+- Dieselbe Region auf zwei Fotos (Vorder- und Rückseite): je Foto **„eine Seite“** wählen. Ist eine Region zusammen mehr als einmal gewählt, kürzt die App sie, damit nichts doppelt zählt, und weist darauf hin.
+- Jedes Foto braucht seine eigene Bestätigung „Die ganze Wunde ist im Bild“.
+- In Schritt 5 lässt sich über dieselbe Bildleiste jedes Foto einzeln prüfen, korrigieren und bestätigen.
+
 **Tipps für gute Fotos:** senkrecht über der Wunde, ganze Wunde im Bild, gleichmäßiges Licht ohne harte Schatten, nicht gegen das Licht, ruhig halten.
 
 <br clear="right">

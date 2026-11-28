@@ -283,6 +283,19 @@ Auf Anweisung der Teamleitung (27./28.11.2026) zur Qualitätssteigerung. Backup 
 - Ehrliche Grenzen: Fehler am einzelnen Bild bleiben groß (im Mittel 15–18 Pp beim Anteil an der Körperfläche, nur 13 Bilder mit Körperumriss); Grad 3 bleibt unzuverlässig. Getestet und verworfen: SAM zeichnet den Körperumriss nach (kein Gewinn).
 - nnU-Net: Kein öffentliches vortrainiertes Modell für Verbrennungs-/Wundfotos gefunden; eigenes Training braucht eine NVIDIA-Grafikkarte und mehr markierte Bilder. Entscheidung Team: zunächst SAM-Weg.
 
+## 3m. Mehrfachaufnahme: mehrere Fotos, eine VKOF (Entwurf)
+
+Auf Wunsch der Teamleitung (28.11.2026). Vom Medizin-Team zu prüfen.
+
+- In Schritt 3 lassen sich **bis zu 6 Fotos** aufnehmen, z. B. Vorder- und Rückseite oder verschiedene Körperregionen.
+- **Jedes Foto wird einzeln ausgewertet** (Markierung, Bildprüfung, Vollständigkeit, Regionen, Korrektur und Bestätigung in Schritt 5, Tiefenprofil).
+- Das erste Foto übernimmt die Regionen aus Schritt 2. **Jedes weitere Foto startet ohne Region**: Für jedes Foto muss gewählt werden, welche Regionen es zeigt (sonst geht es nicht weiter).
+- **Gesamt-VKOF = Summe der Fotos.** Jedes Foto trägt bei: verbrannter Anteil (Grad 2–3) × sichtbare Körperoberfläche dieses Fotos (wie 3g).
+- **Keine Fläche doppelt zählen:** Ist eine Region auf allen Fotos zusammen mehr als einmal gewählt (z. B. zweimal „rundum“ oder „eine Seite“ + „rundum“), werden die Beiträge dieser Region anteilig gekürzt, sodass sie höchstens einmal ganz zählt. Die App zeigt dann einen Hinweis. Vorder- und Rückseite je als „eine Seite“ zählen zusammen genau einmal.
+- Spanne, drittgradiger Anteil und Grad 1 werden genauso addiert.
+- Im Bericht stehen die Gesamt-VKOF mit Beitrag je Foto, danach je Foto: Bild, Markierung, Bildprüfung, Tiefenprofil. Die Bestätigung wird je Foto gezählt („auf 1 von 2 Fotos ärztlich bestätigt“).
+- Débridement-Hinweis „tiefes Profil“: gilt, wenn das Tiefenprofil auf **irgendeinem** Foto tief ist.
+
 ## 4. Was die App nie tut
 - ~~Keine Therapieempfehlung~~ → ersetzt durch Abschnitt 3i (Entwurf, auf Anweisung). Keine Medikamentendosierungen außer den Volumenangaben der Leitlinie.
 - Keine eindeutige Diagnose, keine Ampel für die Verbrennungstiefe
