@@ -7,7 +7,7 @@
 //
 // Strategie: Datei sofort aus dem Speicher liefern und im Hintergrund aus dem Netz erneuern
 // („stale-while-revalidate“). Neue Versionen sind damit ab dem nächsten Öffnen aktiv.
-const CACHE = 'burnlens-v2';
+const CACHE = 'burnlens-v3';
 
 // Beim ersten Öffnen sofort gespeichert (alles, was auf dem Handy für den ganzen Ablauf nötig ist, ca. 23 MB)
 const SOFORT = [
@@ -41,6 +41,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/daten/')) return; // nie speichern
   if (req.headers.has('range')) return;
+  if (url.pathname.endsWith('.pptx')) return; // Präsentation immer frisch aus dem Netz (sonst evtl. alte Fassung)
 
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
