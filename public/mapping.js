@@ -191,16 +191,51 @@ function mappingGroesse(img) {
   return { w: Math.max(8, Math.round(img.width * f)), h: Math.max(8, Math.round(img.height * f)) };
 }
 
-// Mit vortrainiertem Segmentierungsmodell (SlimSAM, sam.js), wenn vorhanden; sonst wie bisher.
+/* ---------- Wann das Bildmodell SAM rechnen darf ----------
+   SAM braucht viel Arbeitsspeicher. Auf Handys und Tablets lädt der Browser die Seite sonst neu
+   (Speicherabsturz) und der Ablauf geht verloren. Deshalb:
+   1. Handys/Tablets rechnen ohne SAM (mit ?sam=1 in der Adresse trotzdem mit SAM, zum Testen).
+   2. Absturz-Schutz: Vor der SAM-Rechnung wird eine Markierung im Sitzungsspeicher gesetzt und danach
+      gelöscht. Steht sie beim nächsten Laden noch da, ist die Seite dabei abgestürzt → für den Rest der
+      Sitzung ohne SAM. Gespeichert wird nur diese Markierung, kein Foto und keine Eingabe. */
+const SAM_SPEICHER = { laeuft: 'burnlens-sam-laeuft', aus: 'burnlens-sam-aus' };
+const sitzung = {
+  lies(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+  setze(k, v) { try { sessionStorage.setItem(k, v); } catch { /* ohne Speicher: kein Schutz, aber kein Fehler */ } },
+  loesche(k) { try { sessionStorage.removeItem(k); } catch { /* egal */ } },
+};
+// Beim Laden: lief SAM beim letzten Mal noch, als die Seite verschwand? Dann war es ein Absturz.
+if (sitzung.lies(SAM_SPEICHER.laeuft)) { sitzung.loesche(SAM_SPEICHER.laeuft); sitzung.setze(SAM_SPEICHER.aus, 'absturz'); }
+
+function istMobilgeraet() {
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPadOS meldet sich als Mac
+}
+function samErlaubt() {
+  const p = new URLSearchParams(location.search);
+  if (p.get('sam') === '0') return false;
+  if (sitzung.lies(SAM_SPEICHER.aus)) return false;
+  if (p.get('sam') === '1') return true;
+  return !istMobilgeraet();
+}
+function samGrund() {
+  if (sitzung.lies(SAM_SPEICHER.aus) === 'absturz') return 'nach einem Speicherabsturz ohne SAM';
+  if (istMobilgeraet()) return 'auf dem Handy ohne SAM (spart Arbeitsspeicher)';
+  return '';
+}
+
+// Mit vortrainiertem Segmentierungsmodell (SlimSAM, sam.js), wenn erlaubt und geladen; sonst wie bisher.
 async function berechneMapping(dataUrl) {
   const img = await ladeBild(dataUrl);
-  if (MAPPING.modellSam && window.SAM) {
+  if (MAPPING.modellSam && window.SAM && samErlaubt()) {
+    sitzung.setze(SAM_SPEICHER.laeuft, '1');
     try {
       const einbettung = await window.SAM.einbettung(img);
       const m = analysiereBild(img, MAPPING.schwellen, true, { einbettung });
       m.mitSam = true;
       return m;
     } catch (e) { console.warn('SAM nicht verfügbar, Auswertung ohne SAM:', e && e.message); }
+    finally { sitzung.loesche(SAM_SPEICHER.laeuft); }
   }
   return analysiereBild(img);
 }
