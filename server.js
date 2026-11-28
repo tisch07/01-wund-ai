@@ -20,6 +20,8 @@ const TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   // Segmentierungsmodell (public/vendor, läuft im Browser)
   '.mjs': 'text/javascript; charset=utf-8',
   '.wasm': 'application/wasm',

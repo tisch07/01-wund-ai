@@ -1,3 +1,5 @@
+<img src="public/logo.svg" width="96" height="96" alt="BurnLens Logo" align="right">
+
 # BurnLens
 
 **Verbrennungen einschätzen: verbrannte Körperoberfläche aus dem Foto, Empfehlung nach Leitlinie.**

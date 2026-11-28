@@ -9,6 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="BurnLens">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>BurnLens · Prototyp</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
   :root {
     /* Farbkonzept „Clinical Blue“ (siehe KONZEPT.md) */
@@ -50,7 +54,8 @@
     padding: 10px 16px; font-weight: 600; text-align: center; font-size: 0.95rem;
   }
   header.kopf { max-width: 900px; margin: 0 auto; padding: 16px 16px 0; }
-  h1 { font-size: 1.4rem; margin: 0; color: var(--akzent-dunkel); }
+  h1 { font-size: 1.4rem; margin: 0; color: var(--akzent-dunkel); display: flex; align-items: center; gap: 10px; }
+  h1 .logo { width: 36px; height: 36px; flex: none; border-radius: 9px; box-shadow: 0 1px 3px rgba(8, 59, 128, 0.18); }
   .unterzeile { color: var(--leise); margin: 2px 0 0; font-size: 0.95rem; }
 
   /* Fortschritt */
@@ -305,7 +310,7 @@
 <div class="prototyp-hinweis" role="note">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</div>
 
 <header class="kopf">
-  <h1>BurnLens</h1>
+  <h1><img class="logo" src="logo.svg" alt="" width="36" height="36">BurnLens</h1>
   <p class="unterzeile">Verbrennungen einschätzen: Fläche aus dem Foto, Empfehlung nach Leitlinie</p>
   <ol class="schritte" id="schritte"></ol>
 </header>

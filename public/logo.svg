@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BurnLens Logo">
+  <title>BurnLens</title>
+  <defs>
+    <linearGradient id="bl-grund" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eaf1fa"/>
+    </linearGradient>
+    <linearGradient id="bl-schale" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b55a8"/>
+      <stop offset="1" stop-color="#083b80"/>
+    </linearGradient>
+    <linearGradient id="bl-flamme" x1="0.3" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#1c95e6"/>
+      <stop offset="1" stop-color="#0b4c9c"/>
+    </linearGradient>
+    <linearGradient id="bl-kern" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d6e6f7"/>
+    </linearGradient>
+    <mask id="bl-aussparung">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="256" cy="226" r="104" fill="#000"/>
+    </mask>
+  </defs>
+  <!-- Hintergrund (App-Kachel) -->
+  <rect width="512" height="512" rx="112" fill="url(#bl-grund)"/>
+  <!-- Schale / Linse: Halbkreis mit runder Aussparung um die Flamme -->
+  <path d="M84 226 H428 A172 172 0 0 1 84 226 Z" fill="url(#bl-schale)" mask="url(#bl-aussparung)"/>
+  <g transform="translate(256 222) scale(0.92) translate(-256 -226)">
+  <!-- Flamme -->
+  <path fill="url(#bl-flamme)" d="M250 100
+    C300 124 322 170 306 222
+    C320 212 328 196 330 182
+    C352 214 356 262 328 292
+    C310 311 286 318 260 318
+    C222 318 190 294 186 258
+    C182 224 204 200 226 178
+    C248 156 264 134 250 100 Z"/>
+  <!-- heller Kern -->
+  <path fill="url(#bl-kern)" d="M276 200
+    C276 232 236 246 230 280
+    C226 300 240 314 256 316
+    C252 302 256 290 268 278
+    C276 270 282 262 284 252
+    C294 268 292 288 282 302
+    C304 292 314 270 308 248
+    C302 226 284 216 276 200 Z"/>
+  </g>
+</svg>

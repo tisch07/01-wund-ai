@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- ARTIFACT-START (alles ab hier wird für den Online-Prototyp übernommen, siehe werkzeug/artifact-bauen.js) -->
 <title>BurnLens Prototyp</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,7 +39,8 @@
   .seite { min-height: 100%; display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: clamp(28px, 4vw, 72px);
     align-items: center; max-width: 1380px; margin: 0 auto; padding-block: 28px; }
   .text { min-width: 0; }
-  h1 { margin: 0; font-size: 2rem; font-weight: 600; letter-spacing: -0.01em; }
+  h1 { margin: 0; font-size: 2rem; font-weight: 600; letter-spacing: -0.01em; display: flex; align-items: center; gap: 12px; }
+  h1 .logo { width: 48px; height: 48px; flex: none; border-radius: 12px; box-shadow: 0 1px 4px rgba(8, 59, 128, 0.2); }
   .unter { margin: 2px 0 0; color: var(--leise); }
   .absatz { margin: 18px 0 0; max-width: 46ch; }
   h2 { margin: 26px 0 8px; font-size: 0.95rem; font-weight: 600; }
@@ -92,7 +97,7 @@
   <section class="text">
     <div class="kopfzeile">
       <div>
-        <h1>BurnLens</h1>
+        <h1><img class="logo" src="logo.svg" alt="" width="48" height="48">BurnLens</h1>
         <p class="unter">Prototyp für den AKKI Hackathon 2026</p>
       </div>
       <a class="qr" href="https://wund-ai.vercel.app">
