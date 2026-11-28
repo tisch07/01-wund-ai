@@ -232,6 +232,9 @@ Weitere Funktionen: **Vergleich** (Überdeckung der App mit euren Markierungen j
 **Die Seite zeigt oben einen roten Hinweis „als Datei geöffnet“.**
 Die App wurde direkt als Datei geöffnet. Bitte über http://localhost:3000 oder die Online-Adresse öffnen.
 
+**Auf dem Handy lud die Seite immer wieder neu.**
+Das war ein Speicherabsturz durch das große Bildmodell SAM. Auf Handys und Tablets rechnet die App deshalb jetzt ohne SAM. Stürzt eine Seite trotzdem einmal ab, schaltet sie SAM für den Rest der Sitzung automatisch ab. Die Eingaben vor dem Absturz sind leider verloren; danach läuft der Ablauf durch.
+
 **Die erste Auswertung dauert lange.**
 Beim ersten Mal lädt der Browser das Bildmodell (rund 30 MB). Danach liegt es eine Woche im Zwischenspeicher.
 

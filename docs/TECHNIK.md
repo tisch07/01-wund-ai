@@ -105,6 +105,12 @@ Alle Schritte in `analysiereBild()` in `mapping.js`. Das Foto wird zuerst auf h�
 
 Ohne SAM (Modell lädt nicht) gilt automatisch `modell.js` mit den 28 Merkmalen.
 
+**Handys und Tablets rechnen ohne SAM.** SAM braucht beim Rechnen viel Arbeitsspeicher; auf Smartphones hat der Browser die Seite deshalb neu geladen und der Ablauf ging verloren. Seit 28.11.2026 (`samErlaubt()` in `mapping.js`):
+- Auf iPhone, iPad und Android werden `modell-sam.js` und `sam.js` gar nicht geladen; es gilt `modell.js`. Fotos werden dort auf 1200 statt 1600 Pixel verkleinert. Mit `?sam=1` in der Adresse lässt sich SAM zum Testen erzwingen, mit `?sam=0` überall abschalten.
+- **Absturz-Schutz** auf allen Geräten: Vor der SAM-Rechnung wird `burnlens-sam-laeuft` im Sitzungsspeicher gesetzt und danach gelöscht. Steht die Markierung beim nächsten Laden noch da, ist die Seite abgestürzt; für den Rest der Sitzung wird ohne SAM gerechnet. Gespeichert wird nur diese Markierung, kein Foto und keine Eingabe.
+- Unter der Tiefenkarte steht dann „Gerechnet auf dem Handy ohne SAM …“ bzw. „… nach einem Speicherabsturz ohne SAM“.
+- Im Test mit dem Testbild `wunde_06`: VKOF mit SAM 1,3 %, ohne SAM 1,2 %. Laut Kreuzvalidierung ist das Modell ohne SAM beim Körperumriss schwächer (69 statt 78 %).
+
 ## Von der Markierung zur VKOF
 
 ```
