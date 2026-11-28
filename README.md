@@ -1,79 +1,160 @@
-# 01 · Wund-AI
+# Wund-AI
 
-> Prototyp für den AKKI Hackathon 2026. Nur Testbilder, kein Medizinprodukt, kein Ersatz für ärztliche Beurteilung.
+**Verbrennungen einschätzen: verbrannte Körperoberfläche aus dem Foto, Empfehlung nach Leitlinie.**
+Prototyp für den AKKI Hackathon 2026.
 
-**Bereich:** Präklinisch und stationär
+> **Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.**
+> Kein Medizinprodukt. Alle medizinischen Schwellen und Empfehlungen sind ein Entwurf und vom Medizin-Team zu prüfen.
 
-**Idee:** Wundfoto hochladen, die KI zeigt ein Wahrscheinlichkeitsprofil der Verbrennungstiefe an. Keine feste Einschätzung, keine Diagnose.
-
-**Für wen:** Ärztinnen und Ärzte sowie Notfallsanitäterinnen und Notfallsanitäter. Langfristig vielleicht auch ambulant für nicht medizinisches Personal.
-
-## Warum
-Die Einschätzung der Verbrennungstiefe hängt stark von der untersuchenden Person ab und ist für die Therapieentscheidung zeitkritisch.
-
-## Was am Ende stehen soll
-Ablauf in 5 Screens plus Bericht (Details in `KONZEPT.md`):
-1. **Patientenassessment:** Alter, Geschlecht, Unfallzeitpunkt
-2. **Body Mapping:** betroffene Körperregion(en) auswählen, vor dem Foto
-3. **Image Acquisition:** standardisierte Fotografie mit Kameraführung, Prüfung von Bildschärfe, Belichtung und Vollständigkeit
-4. **Clinical Assessment:** klinische Befundmatrix zum Anklicken
-   - Wundgrund: rosig, marmoriert, weißlich, nekrotisch, unklar
-   - Blasenbildung: vorhanden, fehlend, unklar
-   - Rekapillarisierung: erhalten, verzögert, fehlend, unklar
-   - Sensibilität: erhalten, reduziert, aufgehoben, unklar
-   - Wundoberfläche: feucht, trocken, lederartig, unklar
-5. **Burn Depth Profiling:** anatomische Tiefenskala (Burn Depth Scale mit Hautquerschnitt), KI-generierte Segmentierungsmaske als topografische Tiefenkarte (Burn Depth Mapping), Wahrscheinlichkeitsprofil, diagnostischer Tiefenkorridor, sichtbare Unsicherheiten
-6. **Burn Assessment Report:** Zusammenfassung auf einer Seite
-
-Immer gilt: keine Ampel, keine feste Diagnose. Im Ergebnis stehen immer „Eine vollschichtige Schädigung kann nicht sicher ausgeschlossen werden.“ und „Eine klinische Mitbeurteilung ist erforderlich.“ Der Hinweis „Prototyp“ ist jederzeit sichtbar.
-
-**Gestaltung:** Farbkonzept „Clinical Blue“. **Zielplattform:** Flutter-App für iPhone, Android und iPad. Für den Hackathon: Web-Prototyp im Browser.
-
-**Erfolgskriterium:** Demo mit den vorhandenen Testbildern des Teams.
-
-## So startet ihr
-1. Oben auf **Code → Download ZIP** klicken und entpacken.
-2. Im entpackten Ordner ein Terminal öffnen und `claude` eingeben.
-3. `SPICKZETTEL.md` öffnen und mit Block 1 beginnen.
-4. Zwischenstände hochladen: siehe `GITHUB_ANLEITUNG.md`.
-
-## Was in diesem Repo liegt
-| Datei | Wofür |
+| | |
 |---|---|
-| `SPICKZETTEL.md` | Umsetzungsplan für 8 Stunden, Block für Block |
-| `KONZEPT.md` | App-Konzept: 5 Screens, Bericht, Farbkonzept, Technik, Umsetzungsstand |
-| `spec.md` | Medizinische Vorgaben: Burn Depth Scale, Pflichtsätze, was die App nie tut. Nur das Medizin-Team ändert sie. |
-| `server.js` | Kleiner Server, liefert die Seite aus. Start: `node --env-file=.env server.js` |
-| `vendor-laden.js` | Nur falls `public/vendor/transformers.min.js` fehlt: `node vendor-laden.js` lädt sie nach (0,6 MB, Apache-2.0). GitHubs Geheimnis-Scanner meldet in dieser Datei fälschlich einen API-Schlüssel (dort stehen nur Klassennamen wie „MistralModel“); sie wurde nach Prüfung als Fehlalarm freigegeben. Ohne sie läuft die App ohne SAM mit dem bisherigen Modell. |
-| `public/index.html` | Die App: Foto-Upload, Vorschau, Befund mit Burn Depth Scale. Beispielbefunde unter `?demo=1` |
-| `public/mapping.js` | Farbanalyse für das Burn Depth Mapping (Regeln und Schwellen, siehe `spec.md` 3d). Wird von App und Markier-Werkzeug genutzt. |
-| `public/modell.js` | Gelerntes zweistufiges Modell (verbrannt ja/nein mit hoher Sensitivität, dann Klasse), aus den Team-Markierungen gelernt; Messwerte stehen im Dateikopf |
-| `public/iphone.html` | Präsentation: zwei bedienbare iPhone-Mockups mit der echten App (vollständige Erfassung und Schnellmodus). Öffnen: `http://localhost:3000/iphone.html`. Online ohne Laptop (läuft komplett im Browser, ohne Claude-API): https://claude.ai/artifact/A5NvpbZLuRdXiwMCxzPUcU – privat, Freigabe über das Teilen-Menü. Dort liegen die Modelldateien als `.onnx.wasm` (Artifacts liefern kein `.onnx` aus; `sam.js` fällt automatisch darauf zurück). |
-| `public/sam.js` | Anbindung des vortrainierten Segmentierungsmodells SlimSAM (Apache-2.0). Läuft im Browser, lädt nichts aus dem Internet, das Foto verlässt das Gerät nicht. Liefert Bildmerkmale und zeichnet den Körperumriss nach. |
-| `public/modell-sam.js` | Gelerntes Modell, das zusätzlich die SAM-Merkmale nutzt. Fehlt SAM, gilt automatisch `modell.js`. Messwerte im Dateikopf. |
-| `public/vendor/` | Mitgelieferte Dateien: transformers.js 4.3.2, ONNX Runtime (WebAssembly), SlimSAM-Modell (zusammen ca. 29 MB, Apache-2.0) |
-| `public/vercel.json`, `public/robots.txt`, `public/.vercelignore` | **Online: https://wund-ai.vercel.app** (öffentlich, nicht in Suchmaschinen; Projekt „wund-ai“ im Vercel-Konto Tisch07). Kostenloses Hosting auf Vercel (Hobby): Projekt aus GitHub importieren, **Root Directory `public`**, Framework „Other“, kein Build-Befehl. Startseite `/` = iPhone-Mockup (am Handy die App bildschirmfüllend), App unter `/index.html`. Suchmaschinen ausgesperrt, Markier-Werkzeug online ausgeblendet. Jeder Push auf GitHub wird automatisch neu veröffentlicht. Die Claude-Anbindung ist online nicht aktiv. |
-| `public/werkzeug/artifact-bauen.js` | Erzeugt aus `public/iphone.html` die Startseite des Online-Prototyps (claude.ai-Artifact): `node public/werkzeug/artifact-bauen.js <Zieldatei>` |
-| `public/werkzeug/sam-training.js` | Training und ehrliche Messung (Kreuzvalidierung nach Bildgruppen) der Modelle mit und ohne SAM, nur am eigenen Rechner |
-| `backup/` | Lokale Sicherung vor dem Einbau von SAM (nicht auf GitHub, enthält private Markierungen). Git-Markierung: `backup-vor-segmentierungsmodell` |
-| `public/markieren.html` | Markier-Werkzeug fürs Team: Testbilder aus `daten/` markieren (Pinsel, Zauberstab, Tastenkürzel), mit dem App-Vorschlag vergleichen, Farbschwellen abstimmen. Nur über den Server öffnen: `http://localhost:3000/markieren.html` |
-| `daten/markierungen/` | Vom Team gespeicherte Markierungen (eine JSON-Datei pro Bild), Grundlage zum Abstimmen der Farbanalyse |
-| `daten/privat/` | Eigene Fotos des Teams (mit Einwilligung). **Nur lokal:** per `.gitignore` von GitHub ausgeschlossen, ebenso ihre Markierungen (`daten/markierungen/privat__*`). Der Server zeigt sie nur am eigenen Rechner, nicht im WLAN. |
-| `LITERATUR.md` | Literaturgrundlage für die medizinischen Vorgaben (Entwurf) |
-| `prompt/system.md` | Systemprompt für die KI-Auswertung (Entwurf) |
-| `CLAUDE.md`, `AGENTS.md` | Dieselben Regeln für den Coding-Agenten (Claude Code liest die erste, Codex die zweite Datei) |
-| `GITHUB_ANLEITUNG.md` | Eure Arbeit auf GitHub bringen, ohne Git-Kenntnisse |
-| `daten/QUELLEN.md` | Herkunft, Lizenz und Grenzen der Bilder. Bitte vor dem Testen lesen. |
-| `daten/testbilder/` | 25 frei lizenzierte Fotos von Verbrennungen und ähnlichen Hautschäden mit `referenz.csv` |
-| `daten/kontrollbilder/` | 100 Kontrollbilder: gesunde Haut und Wunden, die keine Verbrennungen sind |
+| **Online ausprobieren** | **https://wund-ai.vercel.app** (am Laptop zwei bedienbare iPhones, am Handy die App bildschirmfüllend) |
+| **Lokal starten** | `node --env-file=.env server.js`, dann http://localhost:3000 |
+| **Für wen** | Notärztinnen und Notärzte, Notfallsanitäterinnen und Notfallsanitäter, Klinik (Notaufnahme, Verbrennungsmedizin) |
+| **Ausführlich** | [Bedienung Schritt für Schritt](docs/BEDIENUNG.md) · [Technik, Modell und Messwerte](docs/TECHNIK.md) · [Medizinische Vorgaben](spec.md) · [Literatur](LITERATUR.md) |
 
-## Stolpersteine
-- Wenig eigenes Bildmaterial verfügbar
-- Beleuchtung und Bildqualität beeinflussen das Ergebnis stark
-- Ein Foto zeigt nie die ganze Klinik (Rekapillarisierung, Sensibilität, Verlauf): Das gehört in die Limitationen
-- Verbrennungen und Verbrühungen sind dynamisch: Innerhalb von 24–72 Stunden kann es zu einer Nachtiefung kommen. Ein Foto ist nur eine Momentaufnahme, deshalb wird der Unfallzeitpunkt erfasst.
+![Präsentationsseite mit zwei bedienbaren iPhones](docs/bilder/12-praesentation.jpg)
 
-## Für Erfahrene
-- Freie Modellwahl: Claude Vision oder ein anderes Bildmodell
-- Zusätzlich die betroffene Körperoberfläche schätzen lassen
-- Zwei Modelle auf denselben Testbildern vergleichen
+---
+
+## Worum es geht
+
+Bei Verbrennungen entscheidet die **verbrannte Körperoberfläche (VKOF)** über fast alles: ob der Patient in ein Zentrum für Schwerbrandverletzte gehört, wie viel Volumen er braucht, ob die Intensivstation nötig ist. Am Einsatzort wird die VKOF häufig falsch geschätzt, bei Kindern meist zu hoch. Eine Unterschätzung führt zu zu wenig Therapie, eine Überschätzung bindet Plätze in den Zentren.
+
+Wund-AI errechnet die VKOF **automatisch aus einem Foto** und leitet daraus Empfehlungen nach den AWMF-Leitlinien **044-001** (Erwachsene) und **006-128** (Kinder) ab. Das Foto wird **auf dem Gerät** ausgewertet und nie hochgeladen.
+
+## So sieht es aus
+
+Ablauf im **Schnellmodus**: Alter, Region, Foto, Bericht.
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="docs/bilder/01-start-schnellmodus.jpg" width="200" alt="Start im Schnellmodus"><br><sub><b>1 · Start</b><br>Schnellmodus oder vollständige Erfassung</sub></td>
+<td align="center" width="25%"><img src="docs/bilder/02-region.jpg" width="200" alt="Regionswahl am Körperschema"><br><sub><b>2 · Region</b><br>welche Körperregion das Foto zeigt</sub></td>
+<td align="center" width="25%"><img src="docs/bilder/03-foto-vkof.jpg" width="200" alt="Automatische Markierung und VKOF"><br><sub><b>3 · Foto</b><br>Markierung und VKOF automatisch, mit Spanne</sub></td>
+<td align="center" width="25%"><img src="docs/bilder/04-bericht-vkof.jpg" width="200" alt="Bericht mit VKOF"><br><sub><b>4 · Bericht</b><br>VKOF groß, Grundlage, Grad-3-Anteil</sub></td>
+</tr>
+</table>
+
+Ablauf **vollständig**, Beispiel: Kind, 4 Jahre, Verbrühung an Rumpf und Hand.
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="docs/bilder/06-risikofaktoren.jpg" width="200" alt="Unfallhergang und Risikofaktoren"><br><sub><b>Risikofaktoren</b><br>Mechanismus, Inhalationstrauma, zirkulär …</sub></td>
+<td align="center" width="25%"><img src="docs/bilder/07-klinik-mehrfachauswahl.jpg" width="200" alt="Klinische Befundmatrix mit Mehrfachauswahl"><br><sub><b>Klinik</b><br>Befundmatrix mit Mehrfachauswahl</sub></td>
+<td align="center" width="25%"><img src="docs/bilder/08-korrektur.jpg" width="200" alt="Ärztliche Korrektur der Markierung"><br><sub><b>Korrektur</b><br>Markierung ärztlich prüfen und bestätigen</sub></td>
+<td align="center" width="25%"><img src="docs/bilder/09-tiefenskala.jpg" width="200" alt="Tiefenskala mit Wahrscheinlichkeitsprofil"><br><sub><b>Tiefenprofil</b><br>Hautschichten, Wahrscheinlichkeit, Korridor</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/bilder/10-bericht-kind.jpg" width="200" alt="Bericht für ein Kind"><br><sub><b>Bericht Kind</b><br>Lund und Browder nach Alter, kein ABSI</sub></td>
+<td align="center"><img src="docs/bilder/11-bericht-zentrum.jpg" width="200" alt="Empfehlung Verbrennungszentrum"><br><sub><b>Zentrum</b><br>Kriterien und Zeitpunkt der Verlegung</sub></td>
+<td align="center"><img src="docs/bilder/05-bericht-empfehlungen.jpg" width="200" alt="Empfehlungen Intensivstation, Volumen, Débridement"><br><sub><b>Empfehlungen</b><br>Intensivstation, Volumen, Débridement</sub></td>
+<td></td>
+</tr>
+</table>
+
+<sub>Fotos in den Bildschirmbildern: <a href="https://commons.wikimedia.org/wiki/File:Second_Degree_Burn_on_Shoulder.jpg">„Second Degree Burn on Shoulder“</a> von Edge1665, CC0, und <a href="https://commons.wikimedia.org/wiki/File:Soup_burn.jpg">„Soup burn“</a> von Cjr80, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>; die Bilder mit diesem Foto (06–11) stehen deshalb ebenfalls unter CC BY-SA 3.0.</sub>
+
+## Was die App kann
+
+| Bereich | Inhalt |
+|---|---|
+| **VKOF aus dem Foto** | Erkennt Körper und verbrannte Areale im Foto und rechnet über die Tabelle nach **Lund und Browder** in Prozent der Körperoberfläche um. Mehrere Regionen pro Foto, je „eine Seite“ oder „rundum“. Ausgabe mit Spanne. Grad 1 zählt nicht zur VKOF. |
+| **Bildmodell** | Vortrainiertes Segmentierungsmodell **SlimSAM** (Apache-2.0) plus Entscheidungswälder, die an den Markierungen des Teams gelernt wurden. Läuft im Browser. |
+| **Ärztliche Kontrolle** | Markierung mit Pinsel, Zauberstab oder Polygon korrigieren und bestätigen. Die VKOF rechnet sich sofort neu. |
+| **Entscheidungsunterstützung** | Verbrennungszentrum (mit Kriterien und Zeitpunkt), Intensivstation, Volumentherapie, Débridement / Dusch-Débridement, präklinische Maßnahmen als Checkliste. |
+| **Kinder** | Lund und Browder für das **genaue Alter**, Kinder-Schwellen (Grad 2 ≥ 10 %, Grad 3 ≥ 5 %), Schätzgewicht nach APLS, Flüssigkeit nach Gewicht (präklinisch 10 ml/kg/h, Klinik Holliday-Segar plus 2–4 ml/kg/% VKOF), **kein ABSI**. |
+| **Modifizierter ABSI** | Für Erwachsene, mit Spanne bei fehlenden Angaben (Entwurf). |
+| **Tiefenprofil** | Wahrscheinlichkeit je Hautschicht (Grad 1, 2a, 2b, 3), verrechnet mit der klinischen Befundmatrix (Mehrfachauswahl für gemischt tiefe Wunden). |
+| **Schnellmodus** | Nur Alter, Region und Foto, wenig Text, direkt zum Bericht. |
+| **iPhone** | Für das Handy gebaut, als Web-App zum Home-Bildschirm hinzufügbar. |
+
+## Schnellstart
+
+**Online:** https://wund-ai.vercel.app öffnen. Fertig.
+
+**Lokal** (Windows, macOS, Linux):
+
+1. [Node.js](https://nodejs.org) ab Version 20 installieren.
+2. Repository herunterladen (oben **Code → Download ZIP**) oder klonen.
+3. Im Projektordner:
+   ```bash
+   node --env-file=.env server.js
+   ```
+   Falls es noch keine `.env` gibt, eine leere Datei `.env` anlegen. Ein Claude-API-Schlüssel (`ANTHROPIC_API_KEY=…`) ist **optional**; ohne ihn läuft alles mit dem lokalen Bildmodell.
+4. Im Browser öffnen:
+   - http://localhost:3000 · die App
+   - http://localhost:3000/iphone.html · Präsentation mit iPhones
+   - http://localhost:3000/markieren.html · Markier-Werkzeug fürs Team
+5. Im selben WLAN ist die App auch auf dem Handy erreichbar; die Adresse zeigt der Server beim Start an.
+
+## Wie gut ist die Fotoauswertung?
+
+Gemessen mit Kreuzvalidierung über 7 Bildgruppen an 49 markierten Bildern, also immer an Bildern, die das Modell beim Lernen nicht gesehen hat. Beide Varianten wurden mit demselben Verfahren gemessen.
+
+| Messgröße | ohne SAM | **mit SAM** |
+|---|---|---|
+| Körperumriss erkannt (Überdeckung) | 69 % | **78 %** |
+| Anteil verbrannt an der Körperfläche, mittlerer Fehler | 19,0 Pp | **15,7 Pp** |
+| Anteil Grad 2–3 an der Körperfläche, Verzerrung | −18,2 Pp | **−3,6 Pp** |
+| Grad 3 als Grad 3 erkannt | 7 % | **13 %** |
+
+Pp = Prozentpunkte. Die starke Unterschätzung von Grad 2–3 ist behoben. Am einzelnen Bild bleiben die Abweichungen aber groß, und Grad 3 wird weiterhin oft verpasst. **Die Markierung muss deshalb ärztlich geprüft werden.** Mehr dazu in [docs/TECHNIK.md](docs/TECHNIK.md#messwerte).
+
+## Datenschutz und Sicherheit
+
+- Fotos werden **auf dem Gerät** ausgewertet. Sie werden weder hochgeladen noch gespeichert oder geloggt.
+- Keine Namen, keine Kennungen. Alle Eingaben leben nur im Arbeitsspeicher des Browsers.
+- Private Fotos des Teams (`daten/privat/`) und ihre Markierungen liegen **nicht** auf GitHub (`.gitignore`). Der Server zeigt sie nur am eigenen Rechner, nicht im WLAN.
+- Die Online-Version ist für Suchmaschinen gesperrt (`noindex`, `robots.txt`). Das Markier-Werkzeug ist online nicht erreichbar.
+- Ein API-Schlüssel steht nur in `.env`, nie im Browser-Code und nie auf GitHub.
+
+## Grenzen
+
+- **Kein Medizinprodukt.** Empfehlungen sind ein Entwurf, die Schwellen für Intensivstation, Volumenbeginn und Kühlung sind Platzhalter (siehe [spec.md](spec.md), Abschnitt 3i).
+- Ein Foto zeigt keine Rekapillarisierung, keine Sensibilität und keinen Verlauf. Verbrennungen können innerhalb von 24–72 Stunden nachtiefen.
+- Gewölbte Flächen erscheinen im Foto verkürzt, verdeckte Seiten fehlen. Welche Region das Foto zeigt, wählt der Mensch.
+- Die Trainingsdaten sind klein (49 Bilder, 13 mit Körperumriss) und zeigen überwiegend helle Haut.
+- Ein vortrainiertes nnU-Net für Verbrennungsfotos gibt es öffentlich nicht; dafür bräuchte es eine GPU und mehr markierte Bilder.
+
+## Aufbau des Repositorys
+
+| Pfad | Inhalt |
+|---|---|
+| `public/index.html` | Die App (eine Datei: Oberfläche, medizinische Vorgaben `VORGABEN`, Entscheidungsunterstützung) |
+| `public/mapping.js` | Bildauswertung: Farbanalyse, Teilflächen, Körpermaske, Entscheidungswälder, VKOF-Grundlagen |
+| `public/sam.js` | Anbindung des Bildmodells SlimSAM im Browser |
+| `public/modell-sam.js` · `public/modell.js` | Gelernte Modelle mit und ohne SAM (Messwerte im Dateikopf) |
+| `public/vendor/` | transformers.js 4.3.2, ONNX Runtime (WebAssembly), SlimSAM-Modell (zusammen rund 29 MB) |
+| `public/iphone.html` | Präsentationsseite mit iPhone-Geräten |
+| `public/markieren.html` | Markier-Werkzeug zum Einzeichnen von Verbrennungen und Körperumriss |
+| `public/werkzeug/` | `sam-training.js` (Training und Messung), `artifact-bauen.js` (claude.ai-Prototyp) |
+| `public/vercel.json` · `robots.txt` · `.vercelignore` | Online-Hosting auf Vercel |
+| `server.js` | Kleiner Node-Server ohne Zusatzpakete (Seiten, Bilder, Markierungen, optional Claude-API) |
+| `spec.md` | Medizinische Vorgaben (Entwurf, nur vom Medizin-Team zu ändern) |
+| `LITERATUR.md` | Quellen: Leitlinien, Studien, Formeln |
+| `KONZEPT.md` | Konzept und Umsetzungsstand |
+| `daten/testbilder/` | 25 frei lizenzierte Verbrennungsfotos, Herkunft in `referenz.csv` |
+| `daten/kontrollbilder/` | 100 Kontrollbilder (gesunde Haut, andere Wunden) |
+| `daten/markierungen/` | Markierungen des Teams (eine JSON-Datei je Bild) |
+| `docs/` | [Bedienung](docs/BEDIENUNG.md), [Technik](docs/TECHNIK.md), Bilder |
+| `daten/QUELLEN.md` | Herkunft, Lizenz und Grenzen der Bilder |
+| `prompt/` | Prompts für die optionale Claude-Auswertung (`system.md`, `segmentierung.md`) |
+| `ergebnisse/` | Ältere Vorschaubilder aus der Hackathon-Phase |
+| `vendor-laden.js` | Lädt `transformers.min.js` nach, falls sie fehlt |
+| `SPICKZETTEL.md` · `GITHUB_ANLEITUNG.md` | Umsetzungsplan für den Hackathon-Tag, Anleitung für GitHub ohne Git-Kenntnisse |
+| `CLAUDE.md` · `AGENTS.md` | Regeln für Coding-Agenten |
+
+## Lizenzen der mitgelieferten Teile
+
+| Teil | Lizenz |
+|---|---|
+| SlimSAM ([Xenova/slimsam-77-uniform](https://huggingface.co/Xenova/slimsam-77-uniform)) | Apache-2.0 |
+| [transformers.js](https://github.com/huggingface/transformers.js) 4.3.2 | Apache-2.0 |
+| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) | MIT |
+| Schrift IBM Plex (Präsentationsseite, über Google Fonts) | SIL Open Font License |
+| Testbilder | einzeln in `daten/testbilder/referenz.csv` (CC0, CC BY, CC BY-SA, gemeinfrei) |
+
+## Team und Rahmen
+
+Entstanden beim **AKKI Hackathon 2026**. Medizinische Inhalte stammen aus den AWMF-Leitlinien und der Literatur in [LITERATUR.md](LITERATUR.md) und sind vom Medizin-Team freizugeben. Umsetzung mit Unterstützung von Claude Code.
