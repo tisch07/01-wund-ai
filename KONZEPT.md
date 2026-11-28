@@ -57,7 +57,7 @@ Präklinisch und stationär: Ärztinnen und Ärzte, Notfallsanitäterinnen und N
 |---|---|
 | Ablauf mit 5 Screens und Bericht, Weiter/Zurück, Fortschrittsleiste | im Web-Prototyp vorhanden |
 | Screen 1 Patientenassessment (Alter, Geschlecht, Unfallzeitpunkt) | vorhanden |
-| Schnellmodus (nur Alter, Region, Foto → Bericht, wenig Text) | vorhanden (spec.md 3j) |
+| Quick-Modus (nur Alter, Region, Foto → Bericht, wenig Text) | vorhanden (spec.md 3j) |
 | Handy-Bedienung (iPhone) und Präsentation mit iPhone-Mockups (`/iphone.html`) | vorhanden (spec.md 3l) |
 | Kinder: Lund und Browder nach genauem Alter, Schätzgewicht, Flüssigkeit nach Gewicht, kein ABSI | vorhanden, Entwurf (spec.md 3f, 3i) |
 | Screen 1 Unfallhergang und Risikofaktoren (Gewicht, Mechanismus, Inhalation, zirkulär, Gelenke, Begleitverletzungen, ABCD) | vorhanden, für die Entscheidungsunterstützung |

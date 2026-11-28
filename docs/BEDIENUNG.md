@@ -25,7 +25,7 @@ Diese Anleitung beschreibt jeden Schritt der App, den Bericht, die Korrekturwerk
 
 Ganz oben in Schritt 1 wird umgeschaltet.
 
-| | Schnellmodus | Vollständig |
+| | Quick | Extended |
 |---|---|---|
 | Schritte | Patient → Region → Foto → Bericht | Patient → Region → Foto → Klinik → Tiefenprofil → Bericht |
 | Eingaben | nur Alter | Alter, Geschlecht, Unfallzeit, Gewicht, Unfallhergang, Risikofaktoren, klinischer Befund |
@@ -39,17 +39,17 @@ Die gewählte Art bleibt bei „Neue Erfassung“ erhalten.
 
 ## Schritt 1 · Patient
 
-<img src="bilder/01-start-schnellmodus.jpg" width="220" align="right" alt="Schritt 1 im Schnellmodus">
+<img src="bilder/01-start-schnellmodus.jpg" width="220" align="right" alt="Schritt 1 im Quick-Modus">
 
 - **Alter (Jahre):** wichtig für Kinder. Unter 16 Jahren gelten die Kinder-Werte (Schwellen, Flüssigkeit, kein ABSI). Die Körperanteile nach Lund und Browder werden für das **genaue Alter** berechnet. Ohne Alter rechnet die App mit Erwachsenenwerten.
-- **Geschlecht** (nur vollständig): fließt in den ABSI ein.
-- **Unfallzeitpunkt** (nur vollständig): „Jetzt“ setzt die aktuelle Uhrzeit. Die App zeigt, wie lange der Unfall her ist. Liegt er mehr als 2 Stunden zurück, erscheint im Bericht der Hinweis auf die Volumenberechnung nach Formel.
+- **Geschlecht** (nur Extended): fließt in den ABSI ein.
+- **Unfallzeitpunkt** (nur Extended): „Jetzt“ setzt die aktuelle Uhrzeit. Die App zeigt, wie lange der Unfall her ist. Liegt er mehr als 2 Stunden zurück, erscheint im Bericht der Hinweis auf die Volumenberechnung nach Formel.
 
 Keine Namen und keine Kennungen eingeben.
 
 <br clear="right">
 
-### Unfallhergang und Risikofaktoren (nur vollständig)
+### Unfallhergang und Risikofaktoren (nur Extended)
 
 <img src="bilder/06-risikofaktoren.jpg" width="220" align="right" alt="Risikofaktoren">
 
@@ -97,7 +97,7 @@ Darunter erscheinen:
 - das Foto mit der **automatischen Markierung**, abgedunkelt außerhalb des Körpers;
 - die **VKOF in Prozent** (nur Grad 2–3) mit **Spanne**;
 - **„Welche Körperregionen zeigt das Foto?“**: hier lässt sich die Auswahl aus Schritt 2 anpassen und je Region zwischen „eine Seite“ (zählt halb) und „rundum / ganz“ wählen;
-- im vollständigen Modus der Rechenweg, zum Beispiel *23 % der sichtbaren Körperfläche sind Grad 2–3 × 3,5 % Körperoberfläche sichtbar (Arm rechts 7 % × ½)*.
+- im Extended-Modus der Rechenweg, zum Beispiel *23 % der sichtbaren Körperfläche sind Grad 2–3 × 3,5 % Körperoberfläche sichtbar (Arm rechts 7 % × ½)*.
 
 **Mehrere Fotos (Mehrfachaufnahme):** Mit **„+ Weiteres Foto aufnehmen“** kommen bis zu 6 Fotos dazu, z. B. Vorder- und Rückseite oder Arm und Rumpf. Oben erscheint eine **Bildleiste**: antippen wechselt das Foto, darunter stehen je Foto die VKOF. „Dieses Foto ersetzen“ und „Dieses Foto entfernen“ betreffen nur das gewählte Foto.
 
@@ -128,7 +128,7 @@ Darunter erscheinen:
 
 ---
 
-**Schnellmodus, Schritt 1 „Kurz abfragen“:** sechs Ja/Nein-Fragen (ABCD gestört, Inhalationstrauma, Strom/Blitz, Verätzung, zirkulär, Begleitverletzungen). Sie füllen dieselben Angaben wie im vollständigen Modus. Unbeantwortet gilt als „unklar“.
+**Quick-Modus, Schritt 1 „Kurz abfragen“:** sechs Ja/Nein-Fragen (ABCD gestört, Inhalationstrauma, Strom/Blitz, Verätzung, zirkulär, Begleitverletzungen). Sie füllen dieselben Angaben wie im Extended-Modus. Unbeantwortet gilt als „unklar“.
 
 **Kurze Übergabe:** Oben im Bericht steht die Übergabe nach ATMIST (Alter, Zeit, Mechanismus, Verletzungen, Zeichen, Therapie). **Kopieren**, **Teilen** (nur Text an eine App deiner Wahl) oder **Drucken / PDF**.
 
@@ -140,7 +140,7 @@ Darunter erscheinen:
 
 <img src="bilder/07-klinik-mehrfachauswahl.jpg" width="220" align="right" alt="Klinische Befundmatrix">
 
-Klinische Befundmatrix (nur vollständig). **Je Merkmal sind mehrere Angaben möglich**, weil gemischt tiefe Wunden oft verschiedene Befunde nebeneinander zeigen.
+Klinische Befundmatrix (nur Extended). **Je Merkmal sind mehrere Angaben möglich**, weil gemischt tiefe Wunden oft verschiedene Befunde nebeneinander zeigen.
 
 | Merkmal | Auswahl |
 |---|---|
@@ -214,7 +214,7 @@ Farbpunkte vor den Kachelüberschriften: **rot** = indiziert, **orange** = prüf
 
 ## Auf dem iPhone
 
-1. https://wund-ai.vercel.app in **Safari** öffnen. Am Handy erscheint die App bildschirmfüllend im Schnellmodus.
+1. https://wund-ai.vercel.app in **Safari** öffnen. Am Handy erscheint die App bildschirmfüllend im Quick-Modus.
 2. Teilen-Symbol → **„Zum Home-Bildschirm“** → Hinzufügen. Die App heißt dort „BurnLens“ und öffnet ohne Browserleiste.
 3. Das Foto direkt mit der Kamera aufnehmen oder aus den Fotos wählen.
 
@@ -264,7 +264,7 @@ Beim ersten Mal lädt der Browser das Bildmodell (rund 30 MB). Danach liegt es e
 Zuerst die Regionen unter dem Foto prüfen („eine Seite“ oder „rundum“). Dann in Schritt 5 die Markierung korrigieren und bestätigen.
 
 **Warum fehlt der ABSI?**
-Bei Kindern unter 16 Jahren wird er bewusst nicht berechnet; im Schnellmodus ist er ausgeblendet.
+Bei Kindern unter 16 Jahren wird er bewusst nicht berechnet; im Quick-Modus ist er ausgeblendet.
 
 **Funktioniert die App ohne Internet?**
 Lokal ja: Server und Modelldateien liegen auf dem Laptop, das Handy braucht nur dasselbe WLAN. Die Online-Version braucht zum Laden der Seite eine Verbindung; die Auswertung selbst läuft danach auf dem Gerät.

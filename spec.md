@@ -266,13 +266,13 @@ Neue Eingaben: Schritt 1 Gewicht, Mechanismus, Inhalationstrauma, zirkulär, gro
 - Zur Orientierung für die Klinik: Erhaltungsbedarf nach Holliday-Segar (4-2-1: 4 ml/kg/h für die ersten 10 kg, 2 ml/kg/h für 10–20 kg, 1 ml/kg/h darüber; AWMF 040-016) mit glukosehaltiger Lösung, plus verbrennungsbedingt 2–4 ml/kg/% VKOF in 24 h, Hälfte in den ersten 8 h (modifizierte Parkland-Formel, Inselspital Bern).
 - Offen: gegen AWMF 006-128 prüfen; Formel für Säuglinge (Erhaltung bis 6 ml/kg/h möglich).
 
-## 3j. Schnellmodus
+## 3j. Quick-Modus
 In Schritt 1 wählbar. Erfasst werden nur Alter, Körperregion(en) und Foto; danach direkt der Bericht (Schritte Klinik und Tiefenprofil entfallen, das Profil kommt dann ohne KI aus der Foto-Auswertung). „Zum Bericht“ erst, wenn das Foto ausgewertet ist. Der Bericht trägt den Hinweis, dass Unfallhergang, Risikofaktoren und klinische Befunde fehlen und die Empfehlungen unvollständig sind. Kinder: Schätzgewicht aus dem Alter.
-**Weniger Text im Schnellmodus:** Erklärungen sind durch Einzeiler ersetzt; ausgeblendet werden Foto-Anleitung, Legende und Rechenweg der VKOF, Platzhalter-Hinweise in den Empfehlungskacheln, ABSI, Patientendaten und Fotoauswertung im Bericht. Sichtbar bleiben: VKOF groß, die vier Empfehlungskacheln, präklinische Maßnahmen, Kinder-Hinweise, Prototyp-Hinweis. Direktaufruf: `http://localhost:3000/?schnell=1`.
+**Weniger Text im Quick-Modus:** Erklärungen sind durch Einzeiler ersetzt; ausgeblendet werden Foto-Anleitung, Legende und Rechenweg der VKOF, Platzhalter-Hinweise in den Empfehlungskacheln, ABSI, Patientendaten und Fotoauswertung im Bericht. Sichtbar bleiben: VKOF groß, die vier Empfehlungskacheln, präklinische Maßnahmen, Kinder-Hinweise, Prototyp-Hinweis. Direktaufruf: `http://localhost:3000/?schnell=1`.
 
 ## 3l. Bedienung auf dem iPhone und Präsentation
-Die App ist für Handys ausgelegt: Schrittleiste ohne Seitwärts-Scrollen, Eingaben mit 16 px (kein automatisches Zoomen auf iOS), Knöpfe mindestens 44 px hoch, Kamerakerbe und Home-Leiste werden freigehalten (`viewport-fit=cover`, `safe-area-inset`), als Web-App zum Home-Bildschirm hinzufügbar (Titel „BurnLens“). Präsentationsseite mit zwei bedienbaren iPhone-Mockups (vollständig und Schnellmodus): `http://localhost:3000/iphone.html`. Sie passt sich dem Bildschirm an: breit (Laptop, Beamer) Text links und zwei iPhones rechts, die die Bildschirmhöhe füllen; mittel (Tablet) iPhones oben, Text darunter; Handy ohne Rahmen, die App füllt den Bildschirm und startet im Schnellmodus. Helles und dunkles Design. Online-Prototyp (claude.ai-Artifact, privat, über das Teilen-Menü freigeben): https://claude.ai/artifact/A5NvpbZLuRdXiwMCxzPUcU – Startseite wird mit `node public/werkzeug/artifact-bauen.js <Ziel>` aus `iphone.html` erzeugt.
-Optik der App (28.11.2026): Moduswahl als iOS-Umschalter, Karten mit weichem Schatten, Navigationsleiste in Milchglas-Optik, Logo-Marke, kürzerer Untertitel, im Schnellmodus einzeiliges Entwurfs-Band.
+Die App ist für Handys ausgelegt: Schrittleiste ohne Seitwärts-Scrollen, Eingaben mit 16 px (kein automatisches Zoomen auf iOS), Knöpfe mindestens 44 px hoch, Kamerakerbe und Home-Leiste werden freigehalten (`viewport-fit=cover`, `safe-area-inset`), als Web-App zum Home-Bildschirm hinzufügbar (Titel „BurnLens“). Präsentationsseite mit zwei bedienbaren iPhone-Mockups (vollständig und Quick-Modus): `http://localhost:3000/iphone.html`. Sie passt sich dem Bildschirm an: breit (Laptop, Beamer) Text links und zwei iPhones rechts, die die Bildschirmhöhe füllen; mittel (Tablet) iPhones oben, Text darunter; Handy ohne Rahmen, die App füllt den Bildschirm und startet im Quick-Modus. Helles und dunkles Design. Online-Prototyp (claude.ai-Artifact, privat, über das Teilen-Menü freigeben): https://claude.ai/artifact/A5NvpbZLuRdXiwMCxzPUcU – Startseite wird mit `node public/werkzeug/artifact-bauen.js <Ziel>` aus `iphone.html` erzeugt.
+Optik der App (28.11.2026): Moduswahl als iOS-Umschalter, Karten mit weichem Schatten, Navigationsleiste in Milchglas-Optik, Logo-Marke, kürzerer Untertitel, im Quick-Modus einzeiliges Entwurfs-Band.
 
 ## 3k. Vortrainiertes Segmentierungsmodell (SAM) für die Foto-Auswertung
 Auf Anweisung der Teamleitung (27./28.11.2026) zur Qualitätssteigerung. Backup des vorherigen Stands: Git-Markierung `backup-vor-segmentierungsmodell` und Ordner `backup/`.
@@ -323,9 +323,9 @@ Auf Wunsch der Teamleitung (28.11.2026). Vom Medizin-Team zu prüfen.
   - Foto und Kontrolle weichen um **≥ 5 Prozentpunkte** ab (PLATZHALTER) → Hinweis in Schritt 3, im Bericht und unter „Verbrennungszentrum · Prüfen“.
   - Kontrolle erreicht die Grad-2-Schwelle für das Zentrum, das Foto nicht (oder das Foto fehlt) → „Prüfen“.
 
-## 3p. Ja/Nein-Fragen im Schnellmodus
+## 3p. Ja/Nein-Fragen im Quick-Modus
 
-- Schritt 1 im Schnellmodus: „Kurz abfragen“ mit sechs Ja/Nein-Fragen. Sie sind Kurzformen der vorhandenen Felder „Unfallhergang und Risikofaktoren“ und schreiben in dieselben Angaben, es gibt **keine neuen Kriterien**:
+- Schritt 1 im Quick-Modus: „Kurz abfragen“ mit sechs Ja/Nein-Fragen. Sie sind Kurzformen der vorhandenen Felder „Unfallhergang und Risikofaktoren“ und schreiben in dieselben Angaben, es gibt **keine neuen Kriterien**:
   - Atemweg, Atmung, Kreislauf oder Bewusstsein gestört? → „instabil“ ja/nein
   - Verdacht auf Inhalationstrauma? → „Verdacht“/„nein“
   - Strom oder Blitz? → Mechanismus „Strom“

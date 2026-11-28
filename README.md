@@ -33,18 +33,18 @@ BurnLens errechnet die VKOF **automatisch aus einem Foto** und leitet daraus Emp
 
 ## So sieht es aus
 
-Ablauf im **Schnellmodus**: Alter, Region, Foto, Bericht.
+Ablauf im **Quick-Modus**: Alter, Region, Foto, Bericht.
 
 <table>
 <tr>
-<td align="center" width="25%"><img src="docs/bilder/01-start-schnellmodus.jpg" width="200" alt="Start im Schnellmodus"><br><sub><b>1 · Start</b><br>Schnellmodus oder vollständige Erfassung</sub></td>
+<td align="center" width="25%"><img src="docs/bilder/01-start-schnellmodus.jpg" width="200" alt="Start im Quick-Modus"><br><sub><b>1 · Start</b><br>Quick oder Extended</sub></td>
 <td align="center" width="25%"><img src="docs/bilder/02-region.jpg" width="200" alt="Regionswahl am Körperschema"><br><sub><b>2 · Region</b><br>welche Körperregion das Foto zeigt</sub></td>
 <td align="center" width="25%"><img src="docs/bilder/03-foto-vkof.jpg" width="200" alt="Automatische Markierung und VKOF"><br><sub><b>3 · Foto</b><br>Markierung und VKOF automatisch, mit Spanne</sub></td>
 <td align="center" width="25%"><img src="docs/bilder/04-bericht-vkof.jpg" width="200" alt="Bericht mit VKOF"><br><sub><b>4 · Bericht</b><br>VKOF groß, Grundlage, Grad-3-Anteil</sub></td>
 </tr>
 </table>
 
-Ablauf **vollständig**, Beispiel: Kind, 4 Jahre, Verbrühung an Rumpf und Hand.
+Ablauf **Extended**, Beispiel: Kind, 4 Jahre, Verbrühung an Rumpf und Hand.
 
 <table>
 <tr>
@@ -73,7 +73,7 @@ Ablauf **vollständig**, Beispiel: Kind, 4 Jahre, Verbrühung an Rumpf und Hand.
 | **Kontrollschätzung** | Zweite Schätzung von Hand: Körperschema antippen (¼ bis ganz) plus Handflächenregel. Weicht sie deutlich vom Foto ab, warnt die App. |
 | **Ohne Internet** | Nach dem ersten Öffnen startet und rechnet die App auch offline (Bildanalyse dann ohne Server-SAM). |
 | **Übergabe** | Kurze Übergabe nach ATMIST oben im Bericht: kopieren, teilen, drucken. |
-| **Handschuhe** | Große Knöpfe und Auswahlfelder auf Touch-Geräten; im Schnellmodus sechs Ja/Nein-Fragen statt der Formulare. |
+| **Handschuhe** | Große Knöpfe und Auswahlfelder auf Touch-Geräten; im Quick-Modus sechs Ja/Nein-Fragen statt der Formulare. |
 | **Nächstes Zentrum** | Bei Verlegungsindikation: Bettenvermittlung der Feuerwehr Hamburg zum Anrufen und, über den Standort des Geräts, die 3 nächsten Zentren für Schwerbrandverletzte (Kinder oder Erwachsene) mit Entfernung und Telefonnummer (Liste der DGV). |
 | **Körperregion automatisch** | Zeigt das Foto genug vom Körper, erkennt ein vortrainiertes Modell (MediaPipe Pose, im Browser) die Körperhaltung und schlägt die sichtbaren Regionen vor, mit Ansicht von vorne oder hinten. Ärztlich bestätigen oder ändern. Bei Nahaufnahmen gibt es keinen Vorschlag. |
 | **Ärztliche Kontrolle** | Markierung mit Pinsel, Zauberstab oder Polygon korrigieren und bestätigen. Die VKOF rechnet sich sofort neu. |
@@ -81,7 +81,7 @@ Ablauf **vollständig**, Beispiel: Kind, 4 Jahre, Verbrühung an Rumpf und Hand.
 | **Kinder** | Lund und Browder für das **genaue Alter**, Kinder-Schwellen (Grad 2 ≥ 10 %, Grad 3 ≥ 5 %), Schätzgewicht nach APLS, Flüssigkeit nach Gewicht (präklinisch 10 ml/kg/h, Klinik Holliday-Segar plus 2–4 ml/kg/% VKOF), **kein ABSI**. |
 | **Modifizierter ABSI** | Für Erwachsene, mit Spanne bei fehlenden Angaben (Entwurf). |
 | **Tiefenprofil** | Wahrscheinlichkeit je Hautschicht (Grad 1, 2a, 2b, 3), verrechnet mit der klinischen Befundmatrix (Mehrfachauswahl für gemischt tiefe Wunden). |
-| **Schnellmodus** | Nur Alter, Region und Foto, wenig Text, direkt zum Bericht. |
+| **Quick-Modus** | Nur Alter, Region und Foto, wenig Text, direkt zum Bericht. |
 | **iPhone** | Für das Handy gebaut, als Web-App zum Home-Bildschirm hinzufügbar. |
 
 ## Schnellstart

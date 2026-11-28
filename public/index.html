@@ -373,8 +373,8 @@
   <section class="screen" id="screen-1" aria-labelledby="t1">
     <div class="karte modus-karte">
       <div class="segment" id="modus" role="radiogroup" aria-label="Art der Erfassung">
-        <label><input type="radio" name="modus" value="schnell"><span>Schnellmodus</span></label>
-        <label><input type="radio" name="modus" value="voll" checked><span>Vollständig</span></label>
+        <label><input type="radio" name="modus" value="schnell"><span>Quick</span></label>
+        <label><input type="radio" name="modus" value="voll" checked><span>Extended</span></label>
       </div>
       <p class="klein" style="margin:8px 2px 0" id="modus-hinweis"></p>
     </div>
@@ -2279,7 +2279,7 @@ function cdssHTML(c) {
   return `
     <section class="cdss">
       <div class="cdss-band"><span class="nur-voll">Entscheidungsunterstützung · ENTWURF nach AWMF-Leitlinien 044-001 (Erwachsene) und 006-128 (Kinder) · vom Medizin-Team zu prüfen · ersetzt keine ärztliche Entscheidung</span><span class="nur-schnell">Entwurf nach AWMF-Leitlinie, ersetzt keine ärztliche Entscheidung.</span></div>
-      ${SCHNELL ? '<p class="meldung" style="margin:0 0 10px"><strong>Schnellmodus.</strong> Unfallhergang, Risikofaktoren und klinischer Befund fehlen, die Empfehlungen sind deshalb unvollständig.</p>' : ''}
+      ${SCHNELL ? '<p class="meldung" style="margin:0 0 10px"><strong>Quick.</strong> Unfallhergang, Risikofaktoren und klinischer Befund fehlen, die Empfehlungen sind deshalb unvollständig.</p>' : ''}
       ${vkofBlock}
       ${c.kind ? `<div class="info" style="margin-top:8px"><strong>Kind (unter 16 Jahren)</strong> · Schwellen der Kinder-Leitlinie, Kinder-Berechnung der Flüssigkeit, kein ABSI.<ul>${VORGABEN.vkof.kinderHinweise.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
       <div class="cdss-raster">

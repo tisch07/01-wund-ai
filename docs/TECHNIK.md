@@ -250,7 +250,7 @@ Schwankungen von 1–2 Prozentpunkten zwischen Läufen sind normal (zufällige B
 
 **QR-Code** zur Online-Adresse: `docs/bilder/qr-wund-ai.svg` und `.png`, Kopie für die Präsentationsseite in `public/qr-wund-ai.svg`. Erzeugt mit `public/werkzeug/qr-erzeugen.js` (eigener Generator ohne Zusatzpakete: Byte-Modus, Fehlerkorrektur Stufe Q, Version 3 mit 29 × 29 Modulen).
 
-**Präsentationsseite** `public/iphone.html`: breit Text links und zwei Geräte in Bildschirmhöhe, Tablet Geräte oben, Handy (≤ 640 px) nur die App im Schnellmodus. Helles und dunkles Design.
+**Präsentationsseite** `public/iphone.html`: breit Text links und zwei Geräte in Bildschirmhöhe, Tablet Geräte oben, Handy (≤ 640 px) nur die App im Quick-Modus. Helles und dunkles Design.
 
 **Hinweis zu GitHub:** Der Geheimnis-Scanner meldet in `public/vendor/transformers.min.js` fälschlich einen „Mistral AI API Key“ (dort stehen nur Klassennamen wie `MistralModel`). Die Meldung wurde als Fehlalarm freigegeben. Fehlt die Datei, lädt `node vendor-laden.js` sie nach.
 
@@ -267,7 +267,7 @@ Schwankungen von 1–2 Prozentpunkten zwischen Läufen sind normal (zufällige B
 | 28.11.2026 | Schwelle für Grad 2–3 | starke Unterschätzung von Grad 2–3 behoben |
 | 28.11.2026 | SAM-Nachzeichnen des Körpers aus | kein Gewinn in der Messung |
 | 28.11.2026 | Kinder: Lund und Browder nach genauem Alter, Schätzgewicht, Flüssigkeit, kein ABSI | Studienlage, Anweisung der Teamleitung |
-| 28.11.2026 | Schnellmodus, iPhone-Darstellung, Vercel | schnelle Bedienung, Präsentation |
+| 28.11.2026 | Quick-Modus, iPhone-Darstellung, Vercel | schnelle Bedienung, Präsentation |
 | 28.11.2026 | Nüchterne Gestaltung | weg von typischer KI-Optik |
 
 ## Offene Punkte
