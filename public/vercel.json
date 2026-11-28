@@ -2,11 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": false,
   "trailingSlash": false,
-  "rewrites": [
-    { "source": "/", "destination": "/iphone.html" }
-  ],
   "redirects": [
-    { "source": "/markieren.html", "destination": "/", "permanent": false }
+    { "source": "/", "destination": "/iphone.html", "permanent": false },
+    { "source": "/markieren.html", "destination": "/iphone.html", "permanent": false }
   ],
   "headers": [
     {
