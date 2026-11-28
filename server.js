@@ -321,6 +321,13 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && url.pathname === '/api/auswertung') return auswertung(req, res);
   if (req.method === 'POST' && url.pathname === '/api/segmentierung') return segmentierung(req, res);
+  // SAM-Bildanalyse für Handys (gleiche Funktion wie online auf Vercel, public/api/sam.js)
+  if (url.pathname === '/api/sam') {
+    let sam;
+    try { sam = require('./public/api/sam.js'); }
+    catch { res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('SAM-Server nicht verfügbar (in public/ einmal „npm install“ ausführen).'); }
+    return sam(req, res);
+  }
   if (url.pathname === '/api/testbilder' || url.pathname === '/api/markierung' || url.pathname === '/api/modell' || url.pathname === '/api/claude-polygone' || url.pathname.startsWith('/daten/')) {
     return markierWerkzeug(req, res, url);
   }
@@ -338,8 +345,8 @@ const server = http.createServer((req, res) => {
   if (pfad === '/') pfad = '/index.html';
   const datei = path.join(PUBLIC_DIR, path.normalize(pfad));
 
-  // Nur Dateien innerhalb von public/ ausliefern
-  if (!datei.startsWith(PUBLIC_DIR + path.sep)) {
+  // Nur Dateien innerhalb von public/ ausliefern (ohne Server-Code und Pakete)
+  if (!datei.startsWith(PUBLIC_DIR + path.sep) || /^[\\/](api|node_modules|package)/.test(pfad)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Kein Zugriff.');
   }

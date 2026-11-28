@@ -1,0 +1,8 @@
+{
+  "name": "burnlens",
+  "private": true,
+  "description": "BurnLens Prototyp. Nur die Server-Funktion api/sam.js braucht ein Paket (ONNX Runtime).",
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
+  }
+}

@@ -437,12 +437,12 @@
 
 <script src="mapping.js"></script>
 <script src="modell.js"></script>
-<!-- Modell mit Merkmalen aus dem vortrainierten Segmentierungsmodell SlimSAM (läuft im Browser, Rückfall: modell.js).
-     Nur laden, wenn SAM rechnen darf (nicht auf Handys, nicht nach einem Speicherabsturz, siehe mapping.js). -->
+<!-- Modell mit Merkmalen aus dem vortrainierten Segmentierungsmodell SlimSAM (Rückfall: modell.js).
+     Am Laptop rechnet SAM im Browser (sam.js), auf Handys auf dem Server (/api/sam, siehe mapping.js). -->
 <script>
   if (typeof samErlaubt === 'function' && samErlaubt()) {
     const m = document.createElement('script'); m.src = 'modell-sam.js'; document.head.appendChild(m);
-    const s = document.createElement('script'); s.type = 'module'; s.src = 'sam.js'; document.head.appendChild(s);
+    if (samOrt() === 'geraet') { const s = document.createElement('script'); s.type = 'module'; s.src = 'sam.js'; document.head.appendChild(s); }
   }
 </script>
 <script>
@@ -1125,9 +1125,9 @@ function mappingKarteHTML(m, mitVkof = true) {
     `<li><i style="background:rgb(${k.farbe.join(',')})"></i><span>${esc(k.name)}${m.gefunden ? ` · <strong>${prozentText(f[i])}</strong>` : ''}</span></li>`).join('');
   const verfahren = m.quelle === 'ki'
     ? 'Markierung durch die KI (Claude), Ränder an die Farbgrenzen im Foto angelegt.'
-    : m.mitSam ? 'Markierung durch ein aus den Team-Markierungen gelerntes Modell, das zusätzlich Bildmerkmale des vortrainierten Segmentierungsmodells SAM nutzt (läuft auf diesem Gerät). Am einzelnen Bild sind Fehler möglich: bitte prüfen.'
+    : m.mitSam ? 'Markierung durch ein aus den Team-Markierungen gelerntes Modell, das zusätzlich Bildmerkmale des vortrainierten Segmentierungsmodells SAM nutzt' + (m.samOrt === 'server' ? '. ' + samGrund() : ' (läuft auf diesem Gerät).') + ' Am einzelnen Bild sind Fehler möglich: bitte prüfen.'
     : (MAPPING.modell ? 'Markierung durch ein aus den Team-Markierungen gelerntes Modell, eingestellt darauf, die Fläche weder zu über- noch zu unterschätzen. Am einzelnen Bild sind Fehler möglich: bitte prüfen.' : 'Farbbasierte Markierung aus Pixeln und Farbunterschieden zur gesunden Haut.')
-      + (typeof samGrund === 'function' && samGrund() ? ` Gerechnet ${samGrund()}.` : '');
+      + (m.samFehler ? ' Die SAM-Bildanalyse war nicht erreichbar (keine Internetverbindung?), deshalb ohne SAM gerechnet: ungenauer.' : '');
   return `
     <h3>Burn Depth Mapping · Tiefenkarte</h3>
     <p class="klein" style="margin:-4px 0 10px">${verfahren} Ausgewertet wird nur der Körper; abgedunkelte Bereiche sind Hintergrund und werden nicht bewertet. Vorschlag zur Orientierung, keine Messung.</p>

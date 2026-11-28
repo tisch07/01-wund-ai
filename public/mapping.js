@@ -191,13 +191,16 @@ function mappingGroesse(img) {
   return { w: Math.max(8, Math.round(img.width * f)), h: Math.max(8, Math.round(img.height * f)) };
 }
 
-/* ---------- Wann das Bildmodell SAM rechnen darf ----------
-   SAM braucht viel Arbeitsspeicher. Auf Handys und Tablets lädt der Browser die Seite sonst neu
-   (Speicherabsturz) und der Ablauf geht verloren. Deshalb:
-   1. Handys/Tablets rechnen ohne SAM (mit ?sam=1 in der Adresse trotzdem mit SAM, zum Testen).
-   2. Absturz-Schutz: Vor der SAM-Rechnung wird eine Markierung im Sitzungsspeicher gesetzt und danach
-      gelöscht. Steht sie beim nächsten Laden noch da, ist die Seite dabei abgestürzt → für den Rest der
-      Sitzung ohne SAM. Gespeichert wird nur diese Markierung, kein Foto und keine Eingabe. */
+/* ---------- Wo das Bildmodell SAM rechnet ----------
+   SAM braucht beim Rechnen rund 1,6 GB Arbeitsspeicher. Am Laptop rechnet der Browser selbst (sam.js),
+   das Foto bleibt auf dem Gerät. Handys und Tablets schaffen das nicht (der Browser lädt die Seite neu).
+   Deshalb schicken sie ein verkleinertes Bild an die Server-Funktion /api/sam (public/api/sam.js), die mit
+   demselben Modell rechnet und nur die Bildbeschreibung zurückgibt. Das Bild wird dort nicht gespeichert
+   und nicht geloggt. Die Entscheidungswälder (modell-sam.js) laufen danach wieder auf dem Handy.
+   Adresse mit ?sam=0: ohne SAM · ?sam=1: SAM im Browser · ?sam=server: SAM auf dem Server.
+   Absturz-Schutz: Vor der SAM-Rechnung im Browser wird eine Markierung im Sitzungsspeicher gesetzt und danach
+   gelöscht. Steht sie beim nächsten Laden noch da, ist die Seite dabei abgestürzt → für den Rest der
+   Sitzung rechnet der Server. Gespeichert wird nur diese Markierung, kein Foto und keine Eingabe. */
 const SAM_SPEICHER = { laeuft: 'burnlens-sam-laeuft', aus: 'burnlens-sam-aus' };
 const sitzung = {
   lies(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
@@ -211,31 +214,69 @@ function istMobilgeraet() {
   const ua = navigator.userAgent || '';
   return /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPadOS meldet sich als Mac
 }
-function samErlaubt() {
-  const p = new URLSearchParams(location.search);
-  if (p.get('sam') === '0') return false;
-  if (sitzung.lies(SAM_SPEICHER.aus)) return false;
-  if (p.get('sam') === '1') return true;
-  return !istMobilgeraet();
+// 'geraet' = im Browser, 'server' = Server-Funktion, '' = ohne SAM
+function samOrt() {
+  const p = new URLSearchParams(location.search).get('sam');
+  if (p === '0') return '';
+  if (p === 'server') return 'server';
+  if (sitzung.lies(SAM_SPEICHER.aus)) return 'server';
+  if (p === '1') return 'geraet';
+  return istMobilgeraet() ? 'server' : 'geraet';
 }
+function samErlaubt() { return samOrt() !== ''; }
 function samGrund() {
-  if (sitzung.lies(SAM_SPEICHER.aus) === 'absturz') return 'nach einem Speicherabsturz ohne SAM';
-  if (istMobilgeraet()) return 'auf dem Handy ohne SAM (spart Arbeitsspeicher)';
-  return '';
+  if (samOrt() !== 'server') return '';
+  return sitzung.lies(SAM_SPEICHER.aus) === 'absturz'
+    ? 'Die SAM-Bildanalyse lief nach einem Speicherproblem auf dem Server (Bild nicht gespeichert).'
+    : 'Die SAM-Bildanalyse lief auf dem Server, weil Handys dafür zu wenig Arbeitsspeicher haben. Das verkleinerte Bild wird dort nicht gespeichert.';
 }
 
-// Mit vortrainiertem Segmentierungsmodell (SlimSAM, sam.js), wenn erlaubt und geladen; sonst wie bisher.
+// SAM über die Server-Funktion: gleiche Rückgabe wie window.SAM.einbettung in sam.js
+const SAM_SERVER = {
+  seite: 1024,
+  async einbettung(bild) {
+    const bw = bild.naturalWidth || bild.width, bh = bild.naturalHeight || bild.height;
+    const f = this.seite / Math.max(bw, bh);                     // wie der SamProcessor: längere Seite = 1024
+    const w = Math.min(this.seite, Math.round(bw * f)), h = Math.min(this.seite, Math.round(bh * f));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bild, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    const koerper = new Uint8Array(4 + w * h * 3);
+    koerper[0] = w & 255; koerper[1] = w >> 8; koerper[2] = h & 255; koerper[3] = h >> 8;
+    for (let i = 0, j = 4; i < px.length; i += 4, j += 3) { koerper[j] = px[i]; koerper[j + 1] = px[i + 1]; koerper[j + 2] = px[i + 2]; }
+    const abbruch = new AbortController(), uhr = setTimeout(() => abbruch.abort(), 90000);
+    let antwort;
+    try {
+      antwort = await fetch('api/sam', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: koerper, signal: abbruch.signal, cache: 'no-store' });
+    } finally { clearTimeout(uhr); }
+    if (!antwort.ok) throw new Error('Server ' + antwort.status);
+    const form = (antwort.headers.get('X-Sam-Form') || '1x256x64x64').split('x').map(Number);
+    const roh = new Uint16Array(await antwort.arrayBuffer());
+    if (roh.length !== form[1] * form[2] * form[3]) throw new Error('Antwort unvollständig');
+    const daten = new Float32Array(roh.length);
+    for (let i = 0; i < roh.length; i++) {                     // 16-Bit-Gleitkomma → Zahl
+      const v = roh[i], e = (v >> 10) & 31, m = v & 1023;
+      const z = e === 0 ? m * 5.960464477539063e-8 : (1 + m / 1024) * Math.pow(2, e - 15);
+      daten[i] = v & 0x8000 ? -z : z;
+    }
+    return { daten, kanaele: form[1], raster: form[2], skala: w / bw, breite: bw, hoehe: bh };
+  },
+};
+
+// Mit vortrainiertem Segmentierungsmodell (SlimSAM), wenn erlaubt und geladen; sonst wie bisher.
 async function berechneMapping(dataUrl) {
   const img = await ladeBild(dataUrl);
-  if (MAPPING.modellSam && window.SAM && samErlaubt()) {
-    sitzung.setze(SAM_SPEICHER.laeuft, '1');
+  const ort = samOrt();
+  if (MAPPING.modellSam && ort && (ort === 'server' || window.SAM)) {
+    if (ort === 'geraet') sitzung.setze(SAM_SPEICHER.laeuft, '1');
     try {
-      const einbettung = await window.SAM.einbettung(img);
+      const einbettung = await (ort === 'server' ? SAM_SERVER : window.SAM).einbettung(img);
       const m = analysiereBild(img, MAPPING.schwellen, true, { einbettung });
-      m.mitSam = true;
+      m.mitSam = true; m.samOrt = ort;
       return m;
     } catch (e) { console.warn('SAM nicht verfügbar, Auswertung ohne SAM:', e && e.message); }
-    finally { sitzung.loesche(SAM_SPEICHER.laeuft); }
+    finally { if (ort === 'geraet') sitzung.loesche(SAM_SPEICHER.laeuft); }
+    const m = analysiereBild(img); m.samFehler = true; return m;
   }
   return analysiereBild(img);
 }
